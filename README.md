@@ -1,31 +1,84 @@
-# AR Call Flowchart
+# AR Call Desk
 
-Local-first interactive call-script and branching flowchart web app for AR / healthcare billing calls. Preloaded with the **Claim Not On File** flowchart from `https://www.arlearningonline.com/2019/11/1.html`.
+Interactive flowchart runner and call-script desk for healthcare AR / medical billing calls. Built for fast live phone calls: search a denial code, read the exact prompt aloud, enter dates/amounts once, let the app run the math, and copy a plain-English summary at call end.
 
-## Features
+**Live:** [ar-flowchart.vercel.app](https://ar-flowchart.vercel.app)
 
-- **Fuzzy search** (`/` to focus): instant match on exact phrases, typos, acronyms (`cnof`, `ncof`), and tags (`tfl`, `potf`, `bcbs`).
-- **Live Runner**: shows the exact question to read aloud, inline field inputs (effective/termed date, TFL, Payer ID, Fax#, Mailing Address, Call Ref#), Yes/No branch buttons, breadcrumb trail, Back/Restart, and final Action Checklist.
-- **Full Map**: interactive SVG flowchart highlighting your current step and visited path; click any node to jump.
-- **Auto Call Notes**: builds copy-ready AR call notes as you click through the flow.
-- **Local DB (`localStorage`)**: add, edit, delete, export, and import scenarios as JSON with no backend required.
+## What It Does
 
-## Run Locally
+- **Multi-token fuzzy search (`/` to focus):** matches denial codes, acronyms, tags, and typos (`co 29`, `cnof`, `m50`, `n587`, `non c`, `no cliam on fle`).
+- **Quick-Script Pills:** one-click `Call Opening`, `Hold`, `Off Hold`, and `Thanks / Closing` phrases with copy button.
+- **Call Info Strip (in-memory only, no PHI stored in `localStorage`):**
+  - Tagged with **CMS-1500 Box # / UB-04 FL** locators (`Box 2 · FL 8`, `Box 3 · FL 10`, `Box 1a · FL 60`, `Box 24A · FL 6`, `Box 24B · FL 4`, `Box 28 · FL 47`, `Box 24J · FL 76`, `Box 25 · FL 5`, `Box 33 · FL 1`).
+  - **Live spoken-readout hints:** `12/10/2026` → `December 10, 2026`, NPI `3-3-4`, Tax ID `3-2-4`, Policy ID 3-char chunks, dollar readout, and conditional `SSN (Last 4)` on `PR 31`.
+  - **Quick-date parser:** accepts `jul 15 26`, `05 15 1980`, `7/15/26`, `071526`, or `Active` with prefix month-jump chips (`Tab` completes month, `Enter` formats then advances).
+- **Live Auto-Calculators (banner + `Match` button highlight):**
+  - **Policy Active Check:** `DOS` vs `Effective Date` / `Termed Date` (`Claim Not On File`, `PR 31`, `PR 26 / 27`, `CO 22`).
+  - **TAT Calendar Days:** `Today - Received Date` vs normal TAT (`OA 133`).
+  - **TFL Check:** `Received Date - DOS` vs Timely Filing Limit (`CO 29`).
+  - **AFL / Corrected Limit / 30-Day Letter Rule:** elapsed days from Denial Date or Letter Sent Date (`CO 29`, `CO 16 / 227`, `CO 50`, `CO 11`, `CO 197`, `CO 18 / B20`, Missing/Invalid Codes).
+  - **CO 23 Paid vs Allowed:** compares primary paid against secondary allowed and shows exact remaining dollar gap or write-off verdict.
+  - **CO 119 / N587 Benefit Max:** compares met vs allowed dollar amount or visit count.
+  - **POS Emergency Check:** flags `POS 23` (Emergency) vs `11`, `12`, `20`, `21`, `22`, `24`, `31`, `81`.
+- **Cross-Scenario Jumping:** `CO 18` original claim status buttons jump directly into `OA 133` or any denial scenario while preserving `Call Info`.
+- **Visual Map View:** clickable SVG flowchart showing current step and visited path.
+- **Auto-Generated Call Summary:** appears at every `end` node with one-click copy and edit support.
+- **Keyboard-First Controls:** `/` search, `1`/`2`/`3`/`4` pick branch, `Tab` complete month, `Enter` commit date / advance step, `Esc` blur.
+- **Dual OKLCH Themes:** daylight stone-paper light mode and warm espresso-charcoal dim-shift mode.
+
+## Included Scenarios (16)
+
+| Scenario | Codes / Keywords |
+| --- | --- |
+| Claim Not On File | `cnof`, `ncof`, `no claim on file` |
+| PR 31: Patient Not Identified | `pr 31`, `mbi`, `ssn`, `dob` |
+| OA 133: Claim In Process | `oa 133`, `in process`, `tat`, `backlog` |
+| PR 26 / 27: Coverage Termed / Prior | `pr 26`, `pr 27`, `pr 2627` |
+| CO 29: Timely Filing Expired | `co 29`, `tfl`, `afl`, `potf` |
+| Provider OON / Non-Par (242) | `242`, `oon`, `non-par`, `hmo`, `ppo`, `epo`, `pos` |
+| Additional Info (CO 16 / PR 16 / 227) | `co 16`, `pr 16`, `227`, `cob`, `patient letter` |
+| CO 22: Other Payer Is Primary (COB) | `co 22`, `primary insurance` |
+| CO 23: Primary Paid Maximum | `co 23`, `secondary allowed` |
+| CO 50: Medically Not Necessary | `co 50`, `lcd`, `ncd` |
+| CO 11: DX Inconsistent With PX | `co 11`, `dx inconsistent`, `coding tool` |
+| Missing / Invalid Codes | `co 146`, `co 181`, `m50`, `m49`, `m45`, `n434`, `poa` |
+| CO 119 / N587: Maximum Benefits Met | `co 119`, `n587`, `visits`, `dollar limit` |
+| Missing / Invalid Referral | `co 288`, `m737`, `co 183`, `co 187`, `pr 242`, `pcp`, `scp` |
+| Missing / Invalid Prior Auth | `co 15`, `co 62`, `co 197`, `co 198`, `retro auth`, `evicore` |
+| Duplicate Claim | `co 18`, `m20`, `n347`, `m86`, `b20`, `modifier 76`, `modifier 77` |
+
+## Practice Data
+
+[sample-cms-1500.txt](./sample-cms-1500.txt) includes a complete fictional CMS-1500 (02/12) claim form (Boxes `1`–`33`, zero real PHI) plus a demo cheat sheet with values that trigger every auto-calculator.
+
+## Local Development
 
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:5173
+npm test         # vitest (40 tests: graph integrity, fuzzy search, calculators, summaries)
+npm run build    # tsc -b && vite build
 ```
 
-## Test & Build
+## Project Layout
 
-```bash
-npm test
-npm run build
+```text
+src/
+  App.tsx                  # Shell, fuzzy search, Call Info strip, shortcuts, theme
+  components/
+    FlowRunner.tsx         # Live script runner, quick-date inputs, verdict banners, summary
+    FlowMap.tsx            # Theme-aware clickable SVG flowchart
+  data/
+    seedScenarios.ts       # Barrel exporting all 16 scenarios
+    scenarios/             # One module per scenario
+  lib/
+    fuzzySearch.ts         # Multi-token typo-tolerant search
+    quickDate.ts           # Date parser, spoken readouts, POS/TAT/TFL/AFL/CO 23/CO 119 checks
+    summaryNote.ts         # Plain-English end-of-call summary builder
+tests/
+  app.test.ts              # 40 unit & graph-integrity tests
 ```
 
-## Deploy to Vercel
+## Deployment
 
-1. Push repo to GitHub.
-2. Import into Vercel (uses included `vercel.json` automatically).
-3. Deploy — zero environment variables needed.
+Connected to Vercel (`syntaxadis-projects/ar-flowchart`). Every push to `main` deploys automatically to [ar-flowchart.vercel.app](https://ar-flowchart.vercel.app).
