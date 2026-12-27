@@ -1,0 +1,157 @@
+================================================================================
+                        SAMPLE CMS-1500 (02/12) CLAIM FORM
+                 (DEMO / PRACTICE DATA — NO REAL PATIENT PHI)
+================================================================================
+
+CARRIER / PAYER (Top Right)
+  Payer Name       : BlueCross BlueShield of Texas (BCBS TX)
+  Payer ID         : 84980
+  Claims Address   : PO Box 660044, Dallas, TX 75266-0044
+  Provider Phone   : 800-555-0142
+  Appeals Fax      : 800-555-0199 (Attn: Appeals Department)
+  Appeals Address  : PO Box 660045, Dallas, TX 75266-0045
+
+--------------------------------------------------------------------------------
+PATIENT & INSURED INFORMATION (Boxes 1 - 13)
+--------------------------------------------------------------------------------
+  Box 1   Insurance Type          : [X] GROUP HEALTH PLAN (Commercial - PPO)
+  Box 1a  Insured's ID Number     : XET123456789   (BCBS 3-letter prefix: XET)
+  Box 2   Patient's Name          : DOE, JOHN M
+  Box 3   Patient's Birth Date    : 05/14/1988     Sex: [X] M   [ ] F
+  Box 4   Insured's Name          : DOE, JOHN M
+  Box 5   Patient's Address       : 4521 Oakridge Blvd, Apt 3B
+                                    Austin, TX 78704
+          Telephone               : 512-555-0174
+  Box 6   Patient Relationship    : [X] Self  [ ] Spouse  [ ] Child  [ ] Other
+  Box 7   Insured's Address       : Same as Box 5
+  Box 8   Reserved (NUCC)         : (blank)
+  Box 9   Other Insured's Name    : DOE, JANE A   (Secondary Insurance)
+  Box 9a  Other Insured's Policy  : AET987654321
+  Box 9d  Other Insurance Plan    : Aetna Choice POS II  (Payer ID: 60054)
+                                    PO Box 981106, El Paso, TX 79998-1106
+  Box 10  Condition Related To:
+          a. Employment?          : [ ] YES  [X] NO
+          b. Auto Accident?       : [ ] YES  [X] NO   Place (State): --
+          c. Other Accident?      : [ ] YES  [X] NO
+  Box 11  Insured's Policy Group  : GRP-TX-44210
+  Box 11a Insured's DOB / Sex     : 05/14/1988   [X] M
+  Box 11b Other Claim ID          : (blank)
+  Box 11c Insurance Plan Name     : BCBS TX Blue Choice PPO
+  Box 11d Another Health Plan?    : [X] YES  [ ] NO
+  Box 12  Patient's Signature     : SOF (Signature on File)   Date: 07/15/2026
+  Box 13  Insured's Signature     : SOF (Signature on File)
+
+--------------------------------------------------------------------------------
+CLINICAL / REFERRING / HOSPITALIZATION / AUTH (Boxes 14 - 23)
+--------------------------------------------------------------------------------
+  Box 14  Date Current Illness    : 07/10/2026   Qual: 431 (Onset of Current)
+  Box 15  Other Date              : (blank)
+  Box 16  Unable to Work Dates    : (blank)
+  Box 17  Referring Provider      : DN  Dr. Elena Alvarez
+  Box 17b Referring Prov. NPI     : 1992883776
+  Box 18  Hospitalization Dates   : (blank)
+  Box 19  Additional Claim Info   : (blank)
+  Box 20  Outside Lab?            : [ ] YES  [X] NO   Charges: $0.00
+  Box 21  ICD-10-CM Diagnosis (Indicator 0):
+          A. M54.50   (Low back pain, unspecified)
+          B. M51.26   (Other intervertebral disc displacement, lumbar region)
+          C. G89.29   (Other chronic pain)
+          D. R51.9    (Headache, unspecified)
+  Box 22  Resubmission Code       : (blank for original; use "7" for corrected)
+          Original Ref. No.       : CLM-2026-0715-88412
+  Box 23  Prior Authorization #   : AUTH-77492018
+
+--------------------------------------------------------------------------------
+SERVICE LINES (Box 24A - 24J)
+--------------------------------------------------------------------------------
+  Line 1:
+    24A Date(s) of Service        : 07/15/2026  to  07/15/2026
+    24B Place of Service (POS)    : 11 (Office)  [Use 23 to demo Emergency]
+    24C EMG (Emergency)           : [ ] Y  [X] N
+    24D CPT/HCPCS & Modifiers     : 99214   Mod: 25
+    24E Diagnosis Pointer         : A, B
+    24F $ Charges                 : $275.00
+    24G Days or Units             : 1
+    24H EPSDT                     : (blank)
+    24I ID Qual                   : (blank)
+    24J Rendering Provider NPI    : 1122334455
+
+  Line 2:
+    24A Date(s) of Service        : 07/15/2026  to  07/15/2026
+    24B Place of Service (POS)    : 11 (Office)
+    24C EMG (Emergency)           : [ ] Y  [X] N
+    24D CPT/HCPCS & Modifiers     : 72148   Mod: (none)  [MRI lumbar spine w/o contrast]
+    24E Diagnosis Pointer         : A, B
+    24F $ Charges                 : $975.50
+    24G Days or Units             : 1
+    24H EPSDT                     : (blank)
+    24I ID Qual                   : (blank)
+    24J Rendering Provider NPI    : 1122334455
+
+--------------------------------------------------------------------------------
+PROVIDER, BILLING & TOTALS (Boxes 25 - 33)
+--------------------------------------------------------------------------------
+  Box 25  Federal Tax ID (EIN)    : 98-7654321   [X] EIN   [ ] SSN
+  Box 26  Patient's Account #     : PAT-2026-009481
+  Box 27  Accept Assignment?      : [X] YES  [ ] NO
+  Box 28  Total Charge            : $1,250.50
+  Box 29  Amount Paid             : $0.00
+  Box 30  Rsvd for NUCC Use       : (blank)
+  Box 31  Signature of Physician  : Dr. Marcus Vance, MD   Date: 07/16/2026
+  Box 32  Service Facility        : Austin Spine & Wellness Clinic
+                                    120 Main St, Suite 400, Austin, TX 78701
+  Box 32a Service Facility NPI    : 1445566778
+  Box 33  Billing Provider Info   : Austin Spine & Wellness Group
+                                    120 Main St, Suite 400, Austin, TX 78701
+          Billing Phone           : 512-555-0100
+  Box 33a Billing Provider NPI    : 1445566778
+
+================================================================================
+        DEMO CHEAT SHEET — VALUES FOR TESTING EVERY APP SCENARIO
+================================================================================
+
+CALL INFO STRIP (Top of App)
+  Payer / Insurance       : BCBS
+  Rep Name                : Sarah
+  Patient Name (Box 2)    : John Doe
+  DOB (Box 3)             : 05/14/1988   -> Spoken: May 14, 1988
+  SSN Last 4 (PR 31 only) : 4829         -> Spoken: 4 - 8 - 2 - 9
+  Policy ID (Box 1a)      : XET123456789 -> Spoken: XET - 123 - 456 - 789
+  DOS (Box 24A)           : 07/15/2026   -> Spoken: December/July -> July 15, 2026
+  POS (Box 24B)           : 11 (Office) or 23 (Emergency Room)
+  Total Charge (Box 28)   : 1250.50      -> Spoken: $1,250.50 (1,250 dollars and 50 cents)
+  Rendering NPI (Box 24J) : 1122334455   -> Spoken: 112 - 233 - 4455
+  Tax ID (Box 25)         : 987654321    -> Spoken: 987 - 65 - 4321
+  Billing Address (Box 33): 120 Main St, Suite 400, Austin, TX 78701
+
+COMMON DATES / LIMITS FOR LIVE DEMO
+  Policy Effective Date   : 01/01/2026
+  Policy Termed Date      : Active  (or 06/30/2026 to demo INACTIVE / PR 27)
+  Claim Received Date     : 07/20/2026 (within TFL; crossed 30-day TAT)
+  Denial Date             : 12/10/2026 (within 60-day AFL)
+  Timely Filing (TFL)     : 90 days from DOS
+  Corrected Claim (CC TFL): 90 days from Denial Date
+  Appeal Limit (AFL)      : 60 days from Denial Date
+  Processing / Reproc TAT : 30 days
+  Follow-Up Date          : 01/25/2027
+  Sample Call Ref #       : REF-88412-TX
+
+SCENARIO-SPECIFIC DEMO VALUES
+  - OA 133 (In Process)   : Received 07/20/2026 | TAT 30 days -> CROSSED TAT
+                            (Try Received 12/16/2026 | TAT 30 days -> WITHIN TAT)
+  - CO 29 (Past TFL)      : Received 10/14/2026 | TFL 90 days -> PAST TFL
+                            (Try Received 09/15/2026 -> WITHIN TFL)
+  - CO 23 (Primary Paid)  : Secondary Allowed $420.00 | Primary Paid $350.00 -> REPROCESS ($70.00 gap)
+                            (Try Primary Paid $450.00 -> WRITE OFF)
+  - CO 119 / N587 (Max)   : Allowed $1,000 | Met $800 -> NOT MET ($200.00 remaining)
+                            Allowed 20 visits | Met 20 visits -> MAX MET
+  - CO 50 (Med Necessity) : LCD/NCD Policy L33950
+  - CO 11 (DX vs PX)      : Inconsistent DX: M54.50 with CPT 72148
+  - CO 288 (Referral)     : Referral #: REF-TX-55210 | PCP: Dr. Elena Alvarez (512-555-0192)
+  - CO 197 (Prior Auth)   : Auth #: AUTH-77492018 (Box 23)
+  - CO 22 (COB Primary)   : Primary Payer: Aetna Choice POS II | Payer ID: 60054
+  - CO 18 / B20 (Dup)     : Paid Provider: Dr. Robert Chen / NPI 1776655443 (Mod 77 / 76)
+  - Missing/Invalid Codes : M50 (Revenue code) or CO 181 (Invalid CPT on DOS)
+  - PR 31 (Not Found)     : SSN Last 4: 4829 | Medicare MBI sample: 1EG4TE5MK72
+
+================================================================================

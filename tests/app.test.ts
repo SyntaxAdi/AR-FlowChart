@@ -1,0 +1,400 @@
+import { describe, expect, it } from 'vitest';
+import { SEED_SCENARIOS } from '../src/data/seedScenarios';
+import { fuzzySearchScenarios } from '../src/lib/fuzzySearch';
+import {
+  checkAflStatus,
+  checkBenefitMax,
+  checkDosActive,
+  checkEmergencyPos,
+  checkPrimaryPaidVsAllowed,
+  checkTatStatus,
+  checkTflReceived,
+  describePosCode,
+  formatSpokenAmount,
+  formatSpokenDate,
+  formatSpokenNpi,
+  formatSpokenPolicyId,
+  formatSpokenTaxId,
+  matchMonthPrefixes,
+  parseQuickDate,
+} from '../src/lib/quickDate';
+import { buildSummaryNote, EMPTY_CALL_CONTEXT } from '../src/lib/summaryNote';
+
+describe('seed scenario graph integrity', () => {
+  it('validates all seed scenarios and reachable branches', () => {
+    for (const s of SEED_SCENARIOS) {
+      const ids = new Set(s.nodes.map((n) => n.id));
+      expect(ids.has(s.startNodeId)).toBe(true);
+
+      const visited = new Set<string>();
+      const queue = [s.startNodeId];
+      const byId = new Map(s.nodes.map((n) => [n.id, n]));
+      while (queue.length) {
+        const id = queue.shift()!;
+        if (visited.has(id)) continue;
+        visited.add(id);
+        const node = byId.get(id)!;
+        for (const opt of node.options) {
+          expect(ids.has(opt.nextId)).toBe(true);
+          queue.push(opt.nextId);
+        }
+      }
+      expect(visited.size).toBe(s.nodes.length);
+    }
+  });
+});
+
+describe('fuzzySearchScenarios', () => {
+  it('matches exact, typo, abbreviation, and tag queries', () => {
+    for (const q of ['claim not on file', 'no cliam on fle', 'cnof']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('claim-not-on-file');
+    }
+    for (const q of ['tfl', 'potf', 'bcbs']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.some((r) => r.scenario.id === 'claim-not-on-file')).toBe(true);
+    }
+  });
+
+  it('returns empty for unrelated query', () => {
+    expect(fuzzySearchScenarios(SEED_SCENARIOS, 'zzzzquantum999')).toEqual([]);
+  });
+
+  it('requires every token in multi-word query to match (non c narrows results)', () => {
+    const nonRes = fuzzySearchScenarios(SEED_SCENARIOS, 'non');
+    const nonCRes = fuzzySearchScenarios(SEED_SCENARIOS, 'non c');
+    expect(nonCRes.length).toBeLessThanOrEqual(nonRes.length);
+    expect(nonCRes.length).toBeLessThan(SEED_SCENARIOS.length);
+    expect(nonCRes.every((r) => r.scenario.title.toLowerCase().includes('non') || r.scenario.tags.some((t) => t.includes('non')) || r.scenario.summary.toLowerCase().includes('non'))).toBe(true);
+  });
+
+  it('finds PR 31 patient not identified scenario', () => {
+    for (const q of ['pr 31', 'pr31', 'patient not on file', 'patient cannot be identified', 'mbi']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('pr-31-patient-not-identified');
+    }
+  });
+
+  it('finds OA 133 claim in process scenario', () => {
+    for (const q of ['oa 133', 'oa133', 'claim in progress', 'claim in process', 'tat', 'backlog']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('oa-133-claim-in-process');
+    }
+  });
+
+  it('finds PR 26 / 27 coverage termed/prior scenario', () => {
+    for (const q of ['pr 26', 'pr 27', 'pr 2627', 'pr26', 'pr27', 'prior to coverage', 'coverage terminated']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('pr-26-27-coverage-dates');
+    }
+  });
+
+  it('finds CO 29 timely filing expired scenario', () => {
+    for (const q of ['co 29', 'co29', 'timely filing expired', 'time limit for filing', 'past timely']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-29-timely-filing-expired');
+    }
+  });
+
+  it('finds 242 provider out of network scenario', () => {
+    for (const q of ['242', 'out of network', 'oon', 'hmo', 'ppo', 'epo', 'pos']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('242-provider-out-of-network');
+    }
+  });
+
+  it('finds merged Additional Info (CO 16 / PR 16 / 227) scenario', () => {
+    for (const q of ['co 16', 'pr 16', 'co16', 'pr16', 'lacks information', '227', 'pr 227', 'additional info']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('additional-info-required');
+    }
+  });
+
+  it('finds CO 22 other payer primary scenario', () => {
+    for (const q of ['co 22', 'co22', 'other payer is primary', 'covered by another payer', 'primary insurance']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-22-other-payer-primary');
+    }
+  });
+
+  it('finds CO 23 primary paid maximum scenario', () => {
+    for (const q of ['co 23', 'co23', 'primary paid maximum', 'primary paid more', 'secondary allowed']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-23-primary-paid-max');
+    }
+  });
+
+  it('finds CO 50 medically not necessary scenario', () => {
+    for (const q of ['co 50', 'co50', 'medically not necessary', 'medical necessity']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-50-medically-not-necessary');
+    }
+  });
+
+  it('finds CO 11 DX inconsistent with PX scenario', () => {
+    for (const q of ['co 11', 'co11', 'dx inconsistent', 'px inconsistent', 'inconsistent with procedure']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-11-dx-inconsistent-with-px');
+    }
+  });
+
+  it('finds Missing / Invalid Codes unified scenario', () => {
+    for (const q of ['co 146', 'co 181', 'm50', 'm49', 'm45', 'n434', 'missing code', 'invalid code']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('missing-invalid-codes');
+    }
+  });
+
+  it('finds CO 119 / N587 maximum benefits met scenario', () => {
+    for (const q of ['co 119', 'co119', 'n587', 'maximum benefits met', 'benefit maximum']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-119-max-benefit-exhausted');
+    }
+  });
+
+  it('finds CO 288 missing referral scenario', () => {
+    for (const q of ['co 288', 'm737', 'co 183', 'co 187', 'missing referral', 'pcp', 'scp']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-288-missing-referral');
+    }
+  });
+
+  it('finds CO 197 prior authorization scenario', () => {
+    for (const q of ['co 197', 'co 198', 'co 15', 'co 62', 'prior auth', 'precertification', 'retro auth']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-197-prior-auth');
+    }
+  });
+
+  it('finds CO 18 / B20 duplicate claim scenario', () => {
+    for (const q of ['co 18', 'co18', 'm20', 'n347', 'm86', 'b20', 'duplicate claim', 'another provider']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-18-b20-duplicate-claim');
+    }
+  });
+});
+
+describe('quickDate', () => {
+  it('suggests matching months from typed prefixes', () => {
+    expect(matchMonthPrefixes('j')).toEqual(['Jan', 'Jun', 'Jul']);
+    expect(matchMonthPrefixes('ju')).toEqual(['Jun', 'Jul']);
+    expect(matchMonthPrefixes('jul')).toEqual(['Jul']);
+    expect(matchMonthPrefixes('12')).toEqual([]);
+  });
+
+  it('parses fast date shorthands into MM/DD/YYYY or Active', () => {
+    expect(parseQuickDate('jul 15 26', false, 2026)).toBe('07/15/2026');
+    expect(parseQuickDate('July 15, 2026', false, 2026)).toBe('07/15/2026');
+    expect(parseQuickDate('jul 15', false, 2026)).toBe('07/15/2026');
+    expect(parseQuickDate('7/15/26', false, 2026)).toBe('07/15/2026');
+    expect(parseQuickDate('05 15 1980', false, 2026)).toBe('05/15/1980');
+    expect(parseQuickDate('071526', false, 2026)).toBe('07/15/2026');
+    expect(parseQuickDate('active', true, 2026)).toBe('Active');
+    expect(parseQuickDate('active', false, 2026)).toBeNull();
+  });
+
+  it('rejects impossible calendar dates', () => {
+    expect(parseQuickDate('02/30/2026', false, 2026)).toBeNull();
+    expect(parseQuickDate('13/01/2026', false, 2026)).toBeNull();
+    expect(parseQuickDate('02/29/2024', false, 2026)).toBe('02/29/2024');
+  });
+});
+
+describe('buildSummaryNote', () => {
+  it('generates natural plain-English summary with patient/provider context', () => {
+    const note = buildSummaryNote(
+      SEED_SCENARIOS[0],
+      {
+        payer: 'BCBS',
+        repName: 'Sarah',
+        patientName: 'John Doe',
+        dob: '05/14/1988',
+        ssnLast4: '',
+        policyId: 'XYZ123456789',
+        dos: '07/15/2026',
+        pos: '',
+        totalCharge: '$1,250.50',
+        renderingNpi: '1234567890',
+        taxId: '12-3456789',
+        billingAddress: '120 Main St, Austin, TX 78701',
+      },
+      ['Yes — Active on DOS', 'Yes — Within TFL'],
+      { effectiveDate: '01/01/2026', termedDate: 'Active', tfl: '90 days', payerId: '00001', callRef: 'REF-44821' },
+    );
+    expect(note).toContain('I called BCBS and spoke with Sarah regarding Claim Not On File.');
+    expect(note).toContain(
+      'Patient: John Doe, DOB: 05/14/1988, Policy ID: XYZ123456789, DOS: 07/15/2026, Total Charge: $1,250.50, Rendering NPI: 1234567890, Tax ID: 12-3456789, Billing Address: 120 Main St, Austin, TX 78701.',
+    );
+    expect(note).toContain('Outcome path: Yes — Active on DOS -> Yes — Within TFL.');
+    expect(note).toContain('Call Ref#: REF-44821.');
+  });
+
+  it('omits blank fields cleanly without undefined or stray punctuation', () => {
+    const note = buildSummaryNote(SEED_SCENARIOS[0], EMPTY_CALL_CONTEXT, [], {});
+    expect(note).toBe('Call scenario: Claim Not On File.');
+  });
+
+  it('includes SSN last 4 in summary when populated', () => {
+    const note = buildSummaryNote(
+      SEED_SCENARIOS[1],
+      { ...EMPTY_CALL_CONTEXT, ssnLast4: '4829' },
+      [],
+      {},
+    );
+    expect(note).toContain('SSN (Last 4): 4829');
+  });
+
+  it('includes Denial Date once in summary when entered in step field', () => {
+    const note = buildSummaryNote(
+      SEED_SCENARIOS[3],
+      EMPTY_CALL_CONTEXT,
+      [],
+      { denialDate: '12/10/2026' },
+    );
+    expect(note.match(/Denial Date: 12\/10\/2026/g)?.length).toBe(1);
+  });
+});
+
+describe('checkDosActive', () => {
+  it('detects active DOS within range, on boundaries, and with Active policy', () => {
+    expect(checkDosActive('07/15/2026', '01/01/2026', '12/31/2026')?.status).toBe('active');
+    expect(checkDosActive('01/01/2026', '01/01/2026', '12/31/2026')?.status).toBe('active');
+    expect(checkDosActive('12/31/2026', '01/01/2026', '12/31/2026')?.status).toBe('active');
+    expect(checkDosActive('jul 15 26', '01/01/2026', 'Active')?.status).toBe('active');
+  });
+
+  it('detects inactive DOS before effective or after termed date', () => {
+    expect(checkDosActive('12/31/2025', '01/01/2026', 'Active')?.status).toBe('inactive');
+    expect(checkDosActive('01/01/2027', '01/01/2026', '12/31/2026')?.status).toBe('inactive');
+  });
+
+  it('returns null when DOS or effective date is missing/invalid', () => {
+    expect(checkDosActive('', '01/01/2026', 'Active')).toBeNull();
+    expect(checkDosActive('07/15/2026', '', 'Active')).toBeNull();
+  });
+});
+
+describe('spoken readouts', () => {
+  it('formats DOS, NPI (3-3-4), and Tax ID (3-2-4) for live calls', () => {
+    expect(formatSpokenDate('12/10/2026')).toBe('December 10, 2026');
+    expect(formatSpokenDate('jul 15 26')).toBe('July 15, 2026');
+    expect(formatSpokenDate('invalid')).toBeNull();
+
+    expect(formatSpokenNpi('1122334455')).toBe('112 - 233 - 4455');
+    expect(formatSpokenNpi('123')).toBeNull();
+
+    expect(formatSpokenTaxId('987654321')).toBe('987 - 65 - 4321');
+    expect(formatSpokenTaxId('98-7654321')).toBe('987 - 65 - 4321');
+    expect(formatSpokenTaxId('1234')).toBeNull();
+
+    expect(formatSpokenPolicyId('xyz123456789')).toBe('XYZ - 123 - 456 - 789');
+    expect(formatSpokenPolicyId('ab')).toBeNull();
+
+    expect(formatSpokenAmount('1250.5')).toBe('$1,250.50 (1,250 dollars and 50 cents)');
+    expect(formatSpokenAmount('$400')).toBe('$400.00 (400 dollars even)');
+    expect(formatSpokenAmount('abc')).toBeNull();
+  });
+});
+
+describe('checkTatStatus', () => {
+  const today = new Date(2026, 11, 26); // Dec 26, 2026
+
+  it('flags within TAT and exact boundary in calendar days', () => {
+    const within = checkTatStatus('12/16/2026', '30 days', today);
+    expect(within?.status).toBe('active');
+    expect(within?.message).toContain('10 of 30 calendar days');
+    expect(within?.message).toContain('20 days remaining');
+
+    const exact = checkTatStatus('11/26/2026', '30', today);
+    expect(exact?.status).toBe('active');
+    expect(exact?.message).toContain('0 days remaining');
+  });
+
+  it('flags crossed TAT with overdue calendar days', () => {
+    const crossed = checkTatStatus('07/20/2026', '30 days', today);
+    expect(crossed?.status).toBe('inactive');
+    expect(crossed?.message).toContain('159 of 30 calendar days');
+    expect(crossed?.message).toContain('129 days past TAT');
+  });
+
+  it('returns null on missing or invalid inputs', () => {
+    expect(checkTatStatus('', '30 days', today)).toBeNull();
+    expect(checkTatStatus('07/20/2026', 'pending', today)).toBeNull();
+  });
+});
+
+describe('checkTflReceived and checkAflStatus', () => {
+  const today = new Date(2026, 11, 26); // Dec 26, 2026
+
+  it('checks whether claim received date falls within TFL from DOS', () => {
+    expect(checkTflReceived('07/15/2026', '09/15/2026', '90 days')?.status).toBe('active');
+    expect(checkTflReceived('07/15/2026', '10/13/2026', '90')?.status).toBe('active');
+    expect(checkTflReceived('07/15/2026', '10/14/2026', '90 days')?.status).toBe('inactive');
+    expect(checkTflReceived('01/01/2025', '12/01/2025', '1 year')?.status).toBe('active');
+  });
+
+  it('checks whether today falls within AFL from denial date', () => {
+    expect(checkAflStatus('12/01/2026', '60 days', today)?.status).toBe('active');
+    expect(checkAflStatus('10/01/2026', '60 days', today)?.status).toBe('inactive');
+    expect(checkAflStatus('', '60 days', today)).toBeNull();
+  });
+});
+
+describe('checkPrimaryPaidVsAllowed', () => {
+  it('recommends write off when primary paid >= secondary allowed', () => {
+    expect(checkPrimaryPaidVsAllowed('24', '20')?.status).toBe('active');
+    expect(checkPrimaryPaidVsAllowed('$20.00', '$20.00')?.status).toBe('active');
+  });
+
+  it('recommends reprocess with gap amount when primary paid < secondary allowed', () => {
+    const res = checkPrimaryPaidVsAllowed('$20', '$28.00');
+    expect(res?.status).toBe('inactive');
+    expect(res?.message).toContain('$8.00 remaining payable');
+  });
+
+  it('returns null when either value is missing or invalid', () => {
+    expect(checkPrimaryPaidVsAllowed('', '28')).toBeNull();
+    expect(checkPrimaryPaidVsAllowed('abc', '28')).toBeNull();
+  });
+});
+
+describe('checkBenefitMax', () => {
+  it('detects dollar and visit maximum met vs remaining', () => {
+    expect(checkBenefitMax('1000', '1000', 'dollar')?.status).toBe('active');
+    const remDollar = checkBenefitMax('$1,000', '$800', 'dollar');
+    expect(remDollar?.status).toBe('inactive');
+    expect(remDollar?.message).toContain('$200.00 remaining');
+
+    expect(checkBenefitMax('20', '21', 'visit')?.status).toBe('active');
+    const remVisit = checkBenefitMax('20', '16', 'visit');
+    expect(remVisit?.status).toBe('inactive');
+    expect(remVisit?.message).toContain('4 visits remaining');
+  });
+});
+
+describe('POS code helpers', () => {
+  it('describes common POS codes and flags Emergency (23)', () => {
+    expect(describePosCode('23')).toContain('Emergency Room');
+    expect(describePosCode('11')).toContain('Office');
+    expect(describePosCode('12')).toContain('Home Health');
+    expect(checkEmergencyPos('23')?.status).toBe('active');
+    expect(checkEmergencyPos('11')?.status).toBe('inactive');
+    expect(checkEmergencyPos('')).toBeNull();
+  });
+});
