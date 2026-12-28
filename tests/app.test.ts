@@ -7,6 +7,7 @@ import {
   checkDeadlineStatus,
   checkDosActive,
   checkEmergencyPos,
+  checkGlobalPeriod,
   checkPrimaryPaidVsAllowed,
   checkTatStatus,
   checkTflReceived,
@@ -57,6 +58,15 @@ describe('seed scenario graph integrity', () => {
     expect(byId.get('end_patient_other')?.actions?.join(' ')).toContain('PR 96 (Patient Responsibility)');
     expect(byId.get('end_dx_coding')?.actions?.join(' ')).toContain('PR 96 (Patient Responsibility)');
     expect(co96.definitions?.some((d) => d.detail.includes('TrueCare'))).toBe(true);
+  });
+
+  it('prevents patient billing on every CO 97 terminal outcome', () => {
+    const co97 = SEED_SCENARIOS.find((s) => s.id === 'co-97-bundled-inclusive')!;
+    const ends = co97.nodes.filter((n) => n.kind === 'end');
+    expect(ends.length).toBe(2);
+    for (const end of ends) {
+      expect(end.actions?.join(' ')).toContain('DO NOT bill the patient');
+    }
   });
 });
 
@@ -212,6 +222,21 @@ describe('fuzzySearchScenarios', () => {
       expect(res[0].scenario.id).toBe('co-96-pr-96-non-covered');
     }
   });
+  it('finds CO 97 mutually inclusive / bundled scenario', () => {
+    for (const q of ['co 97', 'co97', 'mutually inclusive', 'incidental', 'bundled', 'ncci']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-97-bundled-inclusive');
+    }
+  });
+
+  it('finds Global to Surgery N525 / M144 scenario', () => {
+    for (const q of ['n525', 'm144', 'global to surgery', 'globally inclusive', 'global period']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('global-to-surgery-n525-m144');
+    }
+  });
 });
 
 describe('quickDate', () => {
@@ -296,6 +321,39 @@ describe('buildSummaryNote', () => {
     );
     expect(note.match(/Denial Date: 12\/10\/2026/g)?.length).toBe(1);
     expect(note).toContain('Remark Code (RARC): N115');
+  });
+
+  it('includes CO 97 procedure codes in summary when populated', () => {
+    const co97 = SEED_SCENARIOS.find((s) => s.id === 'co-97-bundled-inclusive')!;
+    const note = buildSummaryNote(
+      co97,
+      EMPTY_CALL_CONTEXT,
+      ['Not Paid — Check NCCI edits'],
+      { primaryCpt: '99214', deniedCpt: '93000', denialDate: '12/10/2026' },
+    );
+    expect(note).toContain('Primary Procedure Code: 99214');
+    expect(note).toContain('Denied Procedure Code: 93000');
+  });
+
+  it('includes Global to Surgery fields in summary when populated', () => {
+    const gs = SEED_SCENARIOS.find((s) => s.id === 'global-to-surgery-n525-m144')!;
+    const note = buildSummaryNote(
+      gs,
+      EMPTY_CALL_CONTEXT,
+      ['Billed', 'Yes — Inside global period'],
+      {
+        deniedCpt: '99214',
+        diagnosisCode: 'M17.11',
+        surgeryDate: '07/01/2026',
+        surgeryCode: '27447',
+        globalPeriod: '90 days',
+      },
+    );
+    expect(note).toContain('Denied Procedure Code: 99214');
+    expect(note).toContain('Diagnosis Code: M17.11');
+    expect(note).toContain('Surgery Date: 07/01/2026');
+    expect(note).toContain('Surgery Code: 27447');
+    expect(note).toContain('Global Period: 90 days');
   });
 
   it('preserves shared fields across scenario switches via pickCarryFields', () => {
@@ -452,6 +510,23 @@ describe('POS code helpers', () => {
     expect(checkEmergencyPos('23')?.status).toBe('active');
     expect(checkEmergencyPos('11')?.status).toBe('inactive');
     expect(checkEmergencyPos('')).toBeNull();
+  });
+});
+
+describe('checkGlobalPeriod', () => {
+  it('flags DOS inside global period including exact start/end boundaries', () => {
+    expect(checkGlobalPeriod('07/01/2026', '07/01/2026', '90 days')?.status).toBe('active');
+    expect(checkGlobalPeriod('08/01/2026', '07/01/2026', '90 days')?.message).toContain('09/29/2026');
+    expect(checkGlobalPeriod('09/29/2026', '07/01/2026', '90')?.status).toBe('active');
+    expect(checkGlobalPeriod('07/01/2026', '07/01/2026', '0')?.status).toBe('active');
+  });
+
+  it('flags DOS outside global period and returns null on missing/invalid inputs', () => {
+    expect(checkGlobalPeriod('09/30/2026', '07/01/2026', '90 days')?.status).toBe('inactive');
+    expect(checkGlobalPeriod('06/30/2026', '07/01/2026', '90 days')?.status).toBe('inactive');
+    expect(checkGlobalPeriod('', '07/01/2026', '90')).toBeNull();
+    expect(checkGlobalPeriod('08/01/2026', '', '90')).toBeNull();
+    expect(checkGlobalPeriod('08/01/2026', '07/01/2026', '')).toBeNull();
   });
 });
 

@@ -17,9 +17,10 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
   - **Policy Active Check:** `DOS` vs `Effective Date` / `Termed Date` (`Claim Not On File`, `PR 31`, `PR 26 / 27`, `CO 22`).
   - **TAT Calendar Days:** `Today - Received Date` vs normal TAT (`OA 133`).
   - **TFL Check:** `Received Date - DOS` vs Timely Filing Limit (`CO 29`).
-  - **Deadline Checker (`AFL`, `CC TFL`, `DOC LIMIT`, `30-DAY WAIT`):** elapsed days from Denial Date or Letter Sent Date with scenario-specific terminology (`CO 29`, `CO 16 / 227`, `CO 50`, `CO 11`, `CO 197`, `CO 18 / B20`, `CO 96 / PR 96`, Missing/Invalid Codes).
+  - **Deadline Checker (`AFL`, `CC TFL`, `DOC LIMIT`, `30-DAY WAIT`):** elapsed days from Denial Date or Letter Sent Date with scenario-specific terminology (`CO 29`, `CO 16 / 227`, `CO 50`, `CO 11`, `CO 197`, `CO 18 / B20`, `CO 96 / PR 96`, `CO 97`, Missing/Invalid Codes).
   - **CO 23 Paid vs Allowed:** compares primary paid against secondary allowed and shows exact remaining dollar gap or write-off verdict.
   - **CO 119 / N587 Benefit Max:** compares met vs allowed dollar amount or visit count.
+  - **Global Period Check:** `DOS` vs `Surgery Date + Global Days` (`Global to Surgery — N525 / M144`).
   - **POS Emergency Check:** flags `POS 23` (Emergency) vs `11`, `12`, `20`, `21`, `22`, `24`, `31`, `81`.
 - **Cross-Scenario Jumping & Field Carry-Over:** `CO 18` and `CO 96 / PR 96` jump directly into `OA 133`, `242`, or any dynamically registered denial scenario while preserving `Call Info`, `Denial Date`, `Remark Code (RARC)`, `Claim#`, `Call Ref#`, dates, and payer contact details.
 - **Visual Map View:** clickable SVG flowchart with word-wrapped titles (no ellipsis truncation), native `<title>` tooltips, current step highlight, and visited path.
@@ -27,7 +28,7 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 - **Keyboard-First Controls:** `/` search, `1`/`2`/`3`/`4` pick branch, `Tab` complete month, `Enter` commit date / advance step, `Esc` blur.
 - **Dual OKLCH Themes:** daylight stone-paper light mode and warm espresso-charcoal dim-shift mode.
 
-## Included Scenarios (17)
+## Included Scenarios (19)
 
 | Scenario | Codes / Keywords |
 | --- | --- |
@@ -48,6 +49,8 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 | Missing / Invalid Prior Auth | `co 15`, `co 62`, `co 197`, `co 198`, `retro auth`, `evicore` |
 | Duplicate Claim | `co 18`, `m20`, `n347`, `m86`, `b20`, `modifier 76`, `modifier 77` |
 | CO 96 / PR 96: Non-Covered Charges | `co 96`, `pr 96`, `rarc`, `non-covered`, `truecare`, `lcd`, `ncd` |
+| CO 97: Mutually Inclusive / Bundled | `co 97`, `mutually inclusive`, `incidental`, `bundled`, `ncci`, `modifier 25`, `modifier 59` |
+| Global to Surgery (N525 / M144) | `n525`, `m144`, `global period`, `globally inclusive`, `post-op`, `pre-op`, `modifier 24`, `modifier 79` |
 
 ## Practice Data
 
@@ -58,7 +61,7 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # vitest (46 tests: graph integrity, fuzzy search, calculators, summaries, FlowMap wrap)
+npm test         # vitest (53 tests: graph integrity, fuzzy search, calculators, summaries, FlowMap wrap)
 npm run build    # tsc -b && vite build
 ```
 
@@ -71,14 +74,14 @@ src/
     FlowRunner.tsx         # Live script runner, quick-date inputs, verdict banners, summary
     FlowMap.tsx            # Theme-aware clickable SVG flowchart with wrapped titles
   data/
-    seedScenarios.ts       # Barrel exporting all 17 scenarios
+    seedScenarios.ts       # Barrel exporting all 19 scenarios
     scenarios/             # One module per scenario
   lib/
     fuzzySearch.ts         # Multi-token typo-tolerant search
     quickDate.ts           # Date parser, spoken readouts, POS/TAT/TFL/deadline/CO 23/CO 119 checks
     summaryNote.ts         # Plain-English end-of-call summary builder & carry-field helper
 tests/
-  app.test.ts              # 46 unit & graph-integrity tests
+  app.test.ts              # 53 unit & graph-integrity tests
 ```
 
 ## Deployment

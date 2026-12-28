@@ -16,6 +16,7 @@ import {
   checkDeadlineStatus,
   checkDosActive,
   checkEmergencyPos,
+  checkGlobalPeriod,
   checkPrimaryPaidVsAllowed,
   checkTatStatus,
   checkTflReceived,
@@ -96,7 +97,13 @@ export function FlowRunner({
                       ? checkBenefitMax(fields.visitsAllowed ?? '', fields.visitsMet ?? '', 'visit')
                       : currentNode.id === 'check_em' || currentNode.id === 'check_pos_23'
                         ? checkEmergencyPos(callContext.pos)
-                        : null;
+                        : currentNode.id === 'check_global_period'
+                          ? checkGlobalPeriod(
+                              callContext.dos,
+                              fields.surgeryDate ?? '',
+                              fields.globalPeriod ?? '',
+                            )
+                          : null;
   const autoSummary = useMemo(
     () => buildSummaryNote(scenario, callContext, pathLabels, fields),
     [scenario, callContext, pathLabels, fields],

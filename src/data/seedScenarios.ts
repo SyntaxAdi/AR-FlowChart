@@ -16,6 +16,8 @@ import { co288MissingReferral } from './scenarios/co288MissingReferral';
 import { co197PriorAuth } from './scenarios/co197PriorAuth';
 import { co18B20DuplicateClaim } from './scenarios/co18B20DuplicateClaim';
 import { co96NonCoveredCharges } from './scenarios/co96NonCoveredCharges';
+import { co97BundledInclusive } from './scenarios/co97BundledInclusive';
+import { globalToSurgery } from './scenarios/globalToSurgery';
 
 export const SEED_SCENARIOS: Scenario[] = [
   claimNotOnFile,
@@ -35,4 +37,6 @@ export const SEED_SCENARIOS: Scenario[] = [
   co197PriorAuth,
   co18B20DuplicateClaim,
   co96NonCoveredCharges,
+  co97BundledInclusive,
+  globalToSurgery,
 ];

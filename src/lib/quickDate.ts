@@ -359,3 +359,38 @@ export function checkEmergencyPos(raw: string): DosCheckResult | null {
   }
   return null;
 }
+
+function formatUtcMmDdYyyy(ms: number): string {
+  const d = new Date(ms);
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${mm}/${dd}/${d.getUTCFullYear()}`;
+}
+
+// Auto-check if DOS falls inside [Surgery Date, Surgery Date + Global Period days]
+export function checkGlobalPeriod(
+  dosRaw: string,
+  surgeryDateRaw: string,
+  globalDaysRaw: string,
+): DosCheckResult | null {
+  const dos = parseQuickDate(dosRaw, false);
+  const surgeryDate = parseQuickDate(surgeryDateRaw, false);
+  const daysMatch = globalDaysRaw.match(/\d+/);
+  if (!dos || !surgeryDate || !daysMatch) return null;
+  const dosMs = toUtcMs(dos);
+  const surgeryMs = toUtcMs(surgeryDate);
+  const days = Number(daysMatch[0]);
+  if (dosMs === null || surgeryMs === null || !Number.isFinite(days) || days < 0) return null;
+  const endMs = surgeryMs + days * 86_400_000;
+  const endDate = formatUtcMmDdYyyy(endMs);
+  if (dosMs >= surgeryMs && dosMs <= endMs) {
+    return {
+      status: 'active',
+      message: `INSIDE GLOBAL PERIOD: DOS ${dos} is within ${surgeryDate} to ${endDate} (${days} days).`,
+    };
+  }
+  return {
+    status: 'inactive',
+    message: `OUTSIDE GLOBAL PERIOD: DOS ${dos} is outside ${surgeryDate} to ${endDate} (${days} days).`,
+  };
+}
