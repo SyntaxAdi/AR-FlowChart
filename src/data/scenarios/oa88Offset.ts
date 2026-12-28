@@ -1,0 +1,138 @@
+import type { Scenario } from '../../types/scenario';
+
+export const oa88Offset: Scenario = {
+  id: 'oa-88-offset',
+  title: 'OA 88: Claim Applied Towards Offset',
+  category: 'Claim Status',
+  summary:
+    'Claim processed and applied towards a prior overpayment offset (OA 88). Compare offset vs allowed amount, capture difference (Paid/Offset/PTR) if less, collect overpaid claim details, and request EOB.',
+  tags: [
+    'oa 88',
+    'oa-88',
+    'oa88',
+    'offset',
+    'recoupment',
+    'overpaid',
+    'overpayment',
+    'prior payment',
+    'receivable',
+    'applied towards offset',
+    'eob',
+  ],
+  sourceUrl: 'https://www.arlearningonline.com/2019/12/claim-paid-and-applied-towards-offset.html',
+  updatedAt: '2026-12-28',
+  preCallChecks: [
+    'Confirm Processed Date, Allowed Amount, and Offset Amount from the rep or ERA.',
+    'Note which prior claim created the overpayment so billing/posting can reconcile both accounts.',
+  ],
+  definitions: [
+    {
+      term: 'OA 88',
+      detail: 'Adjustment Amount represents collection against receivable created in prior payment.',
+    },
+    {
+      term: 'Offset / Recoupment',
+      detail:
+        'Instead of releasing a new payment check, the payer applies this claim payment to recover an overpayment previously made on another claim.',
+    },
+  ],
+  startNodeId: 'start',
+  nodes: [
+    {
+      id: 'start',
+      kind: 'start',
+      title: 'Collect Processed Date',
+      script: 'May I get the processed date for this claim?',
+      fields: [
+        { key: 'processedDate', label: 'Processed Date', placeholder: 'e.g., dec 10 26 or 12/10/2026', type: 'date' },
+      ],
+      options: [{ label: 'Next: Allowed & Offset', nextId: 'ask_amounts', tone: 'neutral' }],
+      col: 1,
+      row: 0,
+    },
+    {
+      id: 'ask_amounts',
+      kind: 'ask',
+      title: 'Allowed Amount & Offset',
+      script: 'What is the allowed amount and how much was applied towards offset?',
+      hint: 'Used to auto-check whether offset equals or is less than allowed.',
+      fields: [
+        { key: 'allowedAmount', label: 'Allowed Amount ($)', placeholder: 'e.g., 200.00' },
+        { key: 'offsetAmount', label: 'Offset Amount ($)', placeholder: 'e.g., 120.00' },
+      ],
+      options: [{ label: 'Next: Compare Offset vs Allowed', nextId: 'check_offset_vs_allowed', tone: 'neutral' }],
+      col: 1,
+      row: 1,
+    },
+    {
+      id: 'check_offset_vs_allowed',
+      kind: 'decision',
+      title: 'Offset Equal or Less Than Allowed?',
+      hint: 'Auto-calculated from Allowed Amount and Offset Amount.',
+      options: [
+        { label: 'Equal — Offset = Allowed', nextId: 'ask_overpaid', tone: 'yes', noteTag: 'Offset equals Allowed Amount' },
+        { label: 'Less — Offset < Allowed', nextId: 'ask_diff', tone: 'no', noteTag: 'Offset less than Allowed Amount' },
+      ],
+      col: 1,
+      row: 2,
+    },
+    {
+      id: 'ask_diff',
+      kind: 'ask',
+      title: 'Difference Details (Paid/Offset/PTR)',
+      script: 'Could you tell me how the remaining difference amount was processed — was it paid, applied to another offset, or patient responsibility?',
+      fields: [
+        { key: 'differenceDetails', label: 'Difference Amount (Paid / Offset / PTR)', placeholder: 'e.g., $80.00 Paid' },
+      ],
+      options: [{ label: 'Next: Overpaid Claim Details', nextId: 'ask_overpaid', tone: 'neutral' }],
+      col: 0,
+      row: 3,
+    },
+    {
+      id: 'ask_overpaid',
+      kind: 'ask',
+      title: 'Overpaid Claim Details',
+      script: 'Could you give me the details of the overpaid claim this offset applies to — patient name, DOS, CPT, billed amount, overpaid amount, account number, claim number, and the reason?',
+      fields: [
+        { key: 'overpaidPatient', label: 'Patient Name (Overpaid Claim)', placeholder: 'Full name' },
+        { key: 'overpaidDos', label: 'Overpaid Claim DOS', placeholder: 'e.g., jul 15 26 or 07/15/2026', type: 'date' },
+        { key: 'overpaidCpt', label: 'Overpaid Claim CPT', placeholder: 'e.g., 99214' },
+        { key: 'overpaidBilled', label: 'Billed Amount (BA)', placeholder: 'e.g., $350.00' },
+        { key: 'overpaidAmount', label: 'Overpaid Amount', placeholder: 'e.g., $120.00' },
+        { key: 'overpaidAccount', label: 'Account #', placeholder: 'Enter account #' },
+        { key: 'overpaidClaimNumber', label: 'Overpaid Claim #', placeholder: 'Enter overpaid claim #' },
+        { key: 'offsetReason', label: 'Reason for Offset', placeholder: 'e.g., Duplicate prior payment' },
+      ],
+      options: [{ label: 'Next: Request EOB', nextId: 'request_eob', tone: 'neutral' }],
+      col: 1,
+      row: 4,
+    },
+    {
+      id: 'request_eob',
+      kind: 'ask',
+      title: 'Request EOB',
+      script: 'Could you please fax the EOB, mail it to our billing address, or provide the portal source to download it?',
+      options: [{ label: 'Next: Claim# & Call Ref#', nextId: 'end_oa88', tone: 'neutral' }],
+      col: 1,
+      row: 5,
+    },
+    {
+      id: 'end_oa88',
+      kind: 'end',
+      title: 'Claim# & Ref# (OA 88)',
+      script: 'May I have the claim number and call reference number?',
+      fields: [
+        { key: 'claimNumber', label: 'Claim #', placeholder: 'Enter claim #' },
+        { key: 'callRef', label: 'Call Reference #', placeholder: 'Enter ref #' },
+      ],
+      options: [],
+      actions: [
+        'Note both accounts with the overpaid claim details, reason for offset, and call reference#.',
+        'If EOB is received via fax/mail/portal, send it to the payment posting team to reconcile the offset.',
+        'If no EOB is available, document the account clearly with all collected details.',
+      ],
+      col: 1,
+      row: 6,
+    },
+  ],
+};

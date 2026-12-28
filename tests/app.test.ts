@@ -3,11 +3,14 @@ import { SEED_SCENARIOS } from '../src/data/seedScenarios';
 import { fuzzySearchScenarios } from '../src/lib/fuzzySearch';
 import {
   checkAflStatus,
+  checkAmountVsAllowed,
   checkBenefitMax,
   checkDeadlineStatus,
+  checkDeductibleVsAllowed,
   checkDosActive,
   checkEmergencyPos,
   checkGlobalPeriod,
+  checkPaymentBalance,
   checkPrimaryPaidVsAllowed,
   checkTatStatus,
   checkTflReceived,
@@ -237,6 +240,43 @@ describe('fuzzySearchScenarios', () => {
       expect(res[0].scenario.id).toBe('global-to-surgery-n525-m144');
     }
   });
+
+  it('finds PR 1 processed towards deductible scenario', () => {
+    for (const q of ['pr 1', 'pr1', 'deductible', 'processed towards deductible', 'allowed amount']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('pr-1-deductible');
+    }
+  });
+
+  it('finds OA 88 claim applied towards offset scenario', () => {
+    for (const q of ['oa 88', 'oa88', 'offset', 'overpayment', 'applied towards offset']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('oa-88-offset');
+    }
+  });
+
+  it('finds CO 24 capitation scenario', () => {
+    for (const q of ['co 24', 'co24', 'capitation', 'managed care', 'capitated']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-24-capitation');
+    }
+  });
+
+  it('finds Paid to Patient (100) and Paid to Provider scenarios', () => {
+    for (const q of ['100', 'paid to patient', 'aob', 'assignment of benefits']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('paid-to-patient-100');
+    }
+    for (const q of ['paid to provider', 'check tracker', 'bulk check', 'transaction id']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('paid-to-provider');
+    }
+  });
 });
 
 describe('quickDate', () => {
@@ -354,6 +394,113 @@ describe('buildSummaryNote', () => {
     expect(note).toContain('Surgery Date: 07/01/2026');
     expect(note).toContain('Surgery Code: 27447');
     expect(note).toContain('Global Period: 90 days');
+  });
+
+  it('includes PR 1 deductible fields in summary when populated', () => {
+    const pr1 = SEED_SCENARIOS.find((s) => s.id === 'pr-1-deductible')!;
+    const note = buildSummaryNote(
+      pr1,
+      EMPTY_CALL_CONTEXT,
+      ['Less — DED < Allowed'],
+      {
+        processedDate: '12/10/2026',
+        allowedAmount: '200.00',
+        deductibleAmount: '120.00',
+        differenceDetails: '$80.00 Paid',
+        planTotalDeductible: '$2,000.00',
+        planDeductibleMet: '$650.00',
+        deductibleNetworkType: 'In-Network',
+        deductiblePeriodType: 'Annual',
+      },
+    );
+    expect(note).toContain('Processed Date: 12/10/2026');
+    expect(note).toContain('Allowed Amount: 200.00');
+    expect(note).toContain('Deductible Amount: 120.00');
+    expect(note).toContain('Difference (Paid/Offset/PTR): $80.00 Paid');
+    expect(note).toContain('Plan Total Deductible: $2,000.00');
+    expect(note).toContain('Deductible Met So Far: $650.00');
+    expect(note).toContain('DED Network (IN/OON): In-Network');
+    expect(note).toContain('DED Period (Annual/Lifetime): Annual');
+  });
+
+  it('includes OA 88 offset and overpaid claim fields in summary when populated', () => {
+    const oa88 = SEED_SCENARIOS.find((s) => s.id === 'oa-88-offset')!;
+    const note = buildSummaryNote(
+      oa88,
+      EMPTY_CALL_CONTEXT,
+      ['Less — Offset < Allowed'],
+      {
+        processedDate: '12/10/2026',
+        allowedAmount: '200.00',
+        offsetAmount: '120.00',
+        differenceDetails: '$80.00 Paid',
+        overpaidPatient: 'Jane Doe',
+        overpaidDos: '07/15/2026',
+        overpaidCpt: '99214',
+        overpaidBilled: '$350.00',
+        overpaidAmount: '$120.00',
+        overpaidAccount: 'ACC-778',
+        overpaidClaimNumber: 'CLM-0099',
+        offsetReason: 'Duplicate prior payment',
+      },
+    );
+    expect(note).toContain('Offset Amount: 120.00');
+    expect(note).toContain('Overpaid Patient: Jane Doe');
+    expect(note).toContain('Overpaid DOS: 07/15/2026');
+    expect(note).toContain('Overpaid CPT: 99214');
+    expect(note).toContain('Overpaid Billed (BA): $350.00');
+    expect(note).toContain('Overpaid Amount: $120.00');
+    expect(note).toContain('Overpaid Account #: ACC-778');
+    expect(note).toContain('Overpaid Claim #: CLM-0099');
+    expect(note).toContain('Offset Reason: Duplicate prior payment');
+  });
+
+  it('includes CO 24 capitation fields in summary when populated', () => {
+    const co24 = SEED_SCENARIOS.find((s) => s.id === 'co-24-capitation')!;
+    const note = buildSummaryNote(
+      co24,
+      EMPTY_CALL_CONTEXT,
+      ['PCP — Primary Care', 'HMO / POS', 'Yes — Inside contract'],
+      {
+        processedDate: '12/10/2026',
+        allowedAmount: '150.00',
+        capitationAmount: '150.00',
+        patientResponsibility: '0.00',
+        capitatedCpts: '99213, 99214',
+        capitationPaymentDetails: 'EFT# 9901, $150.00',
+      },
+    );
+    expect(note).toContain('Capitation Amount: 150.00');
+    expect(note).toContain('Patient Responsibility: 0.00');
+    expect(note).toContain('Capitated CPT Codes: 99213, 99214');
+    expect(note).toContain('Capitation Payment Details: EFT# 9901, $150.00');
+  });
+
+  it('includes Paid to Patient and Paid to Provider fields in summary', () => {
+    const ptp = SEED_SCENARIOS.find((s) => s.id === 'paid-to-patient-100')!;
+    const ptpNote = buildSummaryNote(ptp, EMPTY_CALL_CONTEXT, ['Balanced — Proceed'], {
+      processedDate: '12/10/2026',
+      paidDate: '12/12/2026',
+      allowedAmount: '200.00',
+      paidAmount: '150.00',
+      patientResponsibility: '50.00',
+      paidToPatientReason: 'Unsigned AOB',
+    });
+    expect(ptpNote).toContain('Paid Date: 12/12/2026');
+    expect(ptpNote).toContain('Paid Amount: 150.00');
+    expect(ptpNote).toContain('Reason Paid to Patient: Unsigned AOB');
+
+    const prov = SEED_SCENARIOS.find((s) => s.id === 'paid-to-provider')!;
+    const provNote = buildSummaryNote(prov, EMPTY_CALL_CONTEXT, ['Paper Check'], {
+      checkNumber: 'CHK-5511',
+      singleOrBulk: 'Bulk',
+      bulkAmount: '$4,500.00',
+      encashmentDate: '12/18/2026',
+    });
+    expect(provNote).toContain('Check #: CHK-5511');
+    expect(provNote).toContain('Single / Bulk: Bulk');
+    expect(provNote).toContain('Bulk Amount: $4,500.00');
+    expect(provNote).toContain('Encashment Date: 12/18/2026');
   });
 
   it('preserves shared fields across scenario switches via pickCarryFields', () => {
@@ -527,6 +674,34 @@ describe('checkGlobalPeriod', () => {
     expect(checkGlobalPeriod('', '07/01/2026', '90')).toBeNull();
     expect(checkGlobalPeriod('08/01/2026', '', '90')).toBeNull();
     expect(checkGlobalPeriod('08/01/2026', '07/01/2026', '')).toBeNull();
+  });
+});
+
+describe('checkDeductibleVsAllowed', () => {
+  it('distinguishes equal, less with difference, greater warning, and invalid inputs', () => {
+    expect(checkDeductibleVsAllowed('$200', '200.00')?.status).toBe('active');
+    const less = checkDeductibleVsAllowed('$200.00', '$120');
+    expect(less?.status).toBe('inactive');
+    expect(less?.message).toContain('$80.00 difference');
+    expect(checkDeductibleVsAllowed('200', '250')?.message).toContain('DED > ALLOWED');
+    expect(checkDeductibleVsAllowed('', '120')).toBeNull();
+    expect(checkDeductibleVsAllowed('abc', '120')).toBeNull();
+  });
+
+  it('supports custom OFFSET label via checkAmountVsAllowed', () => {
+    expect(checkAmountVsAllowed('$200', '200', 'OFFSET', 'offset')?.message).toContain('OFFSET = ALLOWED');
+    expect(checkAmountVsAllowed('$200', '120', 'OFFSET', 'offset')?.message).toContain('OFFSET < ALLOWED');
+  });
+});
+
+describe('checkPaymentBalance', () => {
+  it('validates AA = PA + PTR balanced, mismatch gap, and invalid inputs', () => {
+    expect(checkPaymentBalance('$200', '$150', '$50')?.status).toBe('active');
+    expect(checkPaymentBalance('200', '200', '')?.status).toBe('active');
+    const mismatch = checkPaymentBalance('200', '130', '50');
+    expect(mismatch?.status).toBe('inactive');
+    expect(mismatch?.message).toContain('$20.00 gap');
+    expect(checkPaymentBalance('', '150', '50')).toBeNull();
   });
 });
 

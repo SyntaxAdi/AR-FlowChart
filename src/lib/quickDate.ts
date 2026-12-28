@@ -394,3 +394,84 @@ export function checkGlobalPeriod(
     message: `OUTSIDE GLOBAL PERIOD: DOS ${dos} is outside ${surgeryDate} to ${endDate} (${days} days).`,
   };
 }
+
+// Auto-compare an applied amount (Deductible / Offset) vs Allowed Amount
+export function checkAmountVsAllowed(
+  allowedRaw: string,
+  amountRaw: string,
+  label = 'DED',
+  word = 'deductible',
+  lessHint = 'ask Paid/Offset/PTR',
+): DosCheckResult | null {
+  const parse = (s: string) => {
+    const clean = s.replace(/[$,\s]/g, '');
+    if (!clean) return NaN;
+    return Number(clean);
+  };
+  const allowed = parse(allowedRaw);
+  const amount = parse(amountRaw);
+  if (!Number.isFinite(allowed) || !Number.isFinite(amount) || allowed < 0 || amount < 0) return null;
+  const fmt = (n: number) => `$${n.toFixed(2)}`;
+  if (Math.abs(amount - allowed) < 0.005) {
+    return {
+      status: 'active',
+      message: `${label} = ALLOWED: ${fmt(amount)} ${word} equals ${fmt(allowed)} allowed amount.`,
+    };
+  }
+  if (amount < allowed) {
+    return {
+      status: 'inactive',
+      message: `${label} < ALLOWED: ${fmt(amount)} ${word} is less than ${fmt(allowed)} allowed (${fmt(allowed - amount)} difference — ${lessHint}).`,
+    };
+  }
+  return {
+    status: 'inactive',
+    message: `${label} > ALLOWED: ${fmt(amount)} exceeds ${fmt(allowed)} allowed — verify amounts with rep.`,
+  };
+}
+
+export function checkDeductibleVsAllowed(
+  allowedRaw: string,
+  deductibleRaw: string,
+): DosCheckResult | null {
+  return checkAmountVsAllowed(allowedRaw, deductibleRaw, 'DED', 'deductible');
+}
+
+// Auto-verify AA = PA + PTR for Paid to Patient / Paid to Provider flows
+export function checkPaymentBalance(
+  allowedRaw: string,
+  paidRaw: string,
+  ptrRaw: string,
+): DosCheckResult | null {
+  const parse = (s: string) => {
+    const clean = s.replace(/[$,\s]/g, '');
+    if (!clean) return NaN;
+    return Number(clean);
+  };
+  const allowed = parse(allowedRaw);
+  const paid = parse(paidRaw);
+  const ptr = ptrRaw.trim() === '' ? 0 : parse(ptrRaw);
+  if (
+    !Number.isFinite(allowed) ||
+    !Number.isFinite(paid) ||
+    !Number.isFinite(ptr) ||
+    allowed < 0 ||
+    paid < 0 ||
+    ptr < 0
+  ) {
+    return null;
+  }
+  const fmt = (n: number) => `$${n.toFixed(2)}`;
+  const sum = paid + ptr;
+  if (Math.abs(sum - allowed) < 0.005) {
+    return {
+      status: 'active',
+      message: `BALANCED: PA ${fmt(paid)} + PTR ${fmt(ptr)} = AA ${fmt(allowed)}.`,
+    };
+  }
+  const gap = Math.abs(allowed - sum);
+  return {
+    status: 'inactive',
+    message: `MISMATCH: PA ${fmt(paid)} + PTR ${fmt(ptr)} = ${fmt(sum)} vs AA ${fmt(allowed)} (${fmt(gap)} gap — probe rep).`,
+  };
+}

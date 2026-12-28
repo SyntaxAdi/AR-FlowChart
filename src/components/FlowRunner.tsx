@@ -12,11 +12,14 @@ import {
 } from 'lucide-react';
 import type { BranchOption, FlowNode, Scenario } from '../types/scenario';
 import {
+  checkAmountVsAllowed,
   checkBenefitMax,
   checkDeadlineStatus,
+  checkDeductibleVsAllowed,
   checkDosActive,
   checkEmergencyPos,
   checkGlobalPeriod,
+  checkPaymentBalance,
   checkPrimaryPaidVsAllowed,
   checkTatStatus,
   checkTflReceived,
@@ -70,7 +73,8 @@ export function FlowRunner({
   const isDosCheckNode =
     currentNode.id === 'check_dos_policy' ||
     currentNode.id === 'ask_other_policy_details' ||
-    currentNode.id === 'new_policy_details';
+    currentNode.id === 'new_policy_details' ||
+    currentNode.id === 'check_capitation_period';
   const denialDate = fields.denialDate ?? '';
   const dosVerdict = isDosCheckNode
     ? checkDosActive(callContext.dos, fields.effectiveDate ?? '', fields.termedDate ?? '')
@@ -103,7 +107,29 @@ export function FlowRunner({
                               fields.surgeryDate ?? '',
                               fields.globalPeriod ?? '',
                             )
-                          : null;
+                          : currentNode.id === 'check_ded_vs_allowed'
+                            ? checkDeductibleVsAllowed(
+                                fields.allowedAmount ?? '',
+                                fields.deductibleAmount ?? '',
+                              )
+                            : currentNode.id === 'check_offset_vs_allowed'
+                              ? checkAmountVsAllowed(
+                                  fields.allowedAmount ?? '',
+                                  fields.offsetAmount ?? '',
+                                  'OFFSET',
+                                  'offset',
+                                )
+                              : currentNode.id === 'verify_balance'
+                                ? checkPaymentBalance(
+                                    fields.allowedAmount ?? '',
+                                    fields.paidAmount ?? '',
+                                    fields.patientResponsibility ?? '',
+                                  )
+                                : currentNode.id === 'chk_45'
+                                  ? checkDeadlineStatus(fields.paidDate ?? '', '45 days', '45-DAY CHECK')
+                                  : currentNode.id === 'eft_7'
+                                    ? checkDeadlineStatus(fields.paidDate ?? '', '7 days', '7-DAY EFT')
+                                    : null;
   const autoSummary = useMemo(
     () => buildSummaryNote(scenario, callContext, pathLabels, fields),
     [scenario, callContext, pathLabels, fields],

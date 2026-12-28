@@ -14,12 +14,14 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
   - **Live spoken-readout hints:** `12/10/2026` → `December 10, 2026`, NPI `3-3-4`, Tax ID `3-2-4`, Policy ID 3-char chunks, dollar readout, and conditional `SSN (Last 4)` on `PR 31`.
   - **Quick-date parser:** accepts `jul 15 26`, `05 15 1980`, `7/15/26`, `071526`, or `Active` with prefix month-jump chips (`Tab` completes month, `Enter` formats then advances).
 - **Live Auto-Calculators (banner + `Match` button highlight):**
-  - **Policy Active Check:** `DOS` vs `Effective Date` / `Termed Date` (`Claim Not On File`, `PR 31`, `PR 26 / 27`, `CO 22`).
+  - **Policy / Contract Active Check:** `DOS` vs `Effective Date` / `Termed Date` (`Claim Not On File`, `PR 31`, `PR 26 / 27`, `CO 22`, `CO 24`).
   - **TAT Calendar Days:** `Today - Received Date` vs normal TAT (`OA 133`).
   - **TFL Check:** `Received Date - DOS` vs Timely Filing Limit (`CO 29`).
   - **Deadline Checker (`AFL`, `CC TFL`, `DOC LIMIT`, `30-DAY WAIT`):** elapsed days from Denial Date or Letter Sent Date with scenario-specific terminology (`CO 29`, `CO 16 / 227`, `CO 50`, `CO 11`, `CO 197`, `CO 18 / B20`, `CO 96 / PR 96`, `CO 97`, Missing/Invalid Codes).
   - **CO 23 Paid vs Allowed:** compares primary paid against secondary allowed and shows exact remaining dollar gap or write-off verdict.
   - **CO 119 / N587 Benefit Max:** compares met vs allowed dollar amount or visit count.
+  - **Payment Balance Check (`AA = PA + PTR`):** verifies Paid Amount + Patient Responsibility equals Allowed Amount (`100: Paid to Patient`, `Claim Paid to Provider`).
+  - **Deductible / Offset vs Allowed Check:** compares `PR 1` deductible or `OA 88` offset against allowed amount and shows exact difference (`Paid/Offset/PTR`).
   - **Global Period Check:** `DOS` vs `Surgery Date + Global Days` (`Global to Surgery — N525 / M144`).
   - **POS Emergency Check:** flags `POS 23` (Emergency) vs `11`, `12`, `20`, `21`, `22`, `24`, `31`, `81`.
 - **Cross-Scenario Jumping & Field Carry-Over:** `CO 18` and `CO 96 / PR 96` jump directly into `OA 133`, `242`, or any dynamically registered denial scenario while preserving `Call Info`, `Denial Date`, `Remark Code (RARC)`, `Claim#`, `Call Ref#`, dates, and payer contact details.
@@ -28,7 +30,7 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 - **Keyboard-First Controls:** `/` search, `1`/`2`/`3`/`4` pick branch, `Tab` complete month, `Enter` commit date / advance step, `Esc` blur.
 - **Dual OKLCH Themes:** daylight stone-paper light mode and warm espresso-charcoal dim-shift mode.
 
-## Included Scenarios (19)
+## Included Scenarios (24)
 
 | Scenario | Codes / Keywords |
 | --- | --- |
@@ -51,6 +53,11 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 | CO 96 / PR 96: Non-Covered Charges | `co 96`, `pr 96`, `rarc`, `non-covered`, `truecare`, `lcd`, `ncd` |
 | CO 97: Mutually Inclusive / Bundled | `co 97`, `mutually inclusive`, `incidental`, `bundled`, `ncci`, `modifier 25`, `modifier 59` |
 | Global to Surgery (N525 / M144) | `n525`, `m144`, `global period`, `globally inclusive`, `post-op`, `pre-op`, `modifier 24`, `modifier 79` |
+| PR 1: Processed Towards Deductible | `pr 1`, `deductible`, `allowed amount`, `ptr`, `offset`, `in-network`, `out-of-network` |
+| OA 88: Claim Applied Towards Offset | `oa 88`, `offset`, `recoupment`, `overpayment`, `prior payment`, `receivable` |
+| CO 24: Claim Applied Towards Capitation | `co 24`, `capitation`, `managed care`, `capitated`, `hmo`, `pos`, `pcp`, `scp` |
+| 100: Claim Paid to Patient | `100`, `paid to patient`, `aob`, `assignment of benefits`, `bill patient` |
+| Claim Paid to Provider | `paid to provider`, `check tracker`, `bulk check`, `eft`, `transaction id`, `w-9` |
 
 ## Practice Data
 
@@ -61,7 +68,7 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # vitest (53 tests: graph integrity, fuzzy search, calculators, summaries, FlowMap wrap)
+npm test         # vitest (64 tests: graph integrity, fuzzy search, calculators, summaries, FlowMap wrap)
 npm run build    # tsc -b && vite build
 ```
 
@@ -74,14 +81,14 @@ src/
     FlowRunner.tsx         # Live script runner, quick-date inputs, verdict banners, summary
     FlowMap.tsx            # Theme-aware clickable SVG flowchart with wrapped titles
   data/
-    seedScenarios.ts       # Barrel exporting all 19 scenarios
+    seedScenarios.ts       # Barrel exporting all 24 scenarios
     scenarios/             # One module per scenario
   lib/
     fuzzySearch.ts         # Multi-token typo-tolerant search
     quickDate.ts           # Date parser, spoken readouts, POS/TAT/TFL/deadline/CO 23/CO 119 checks
     summaryNote.ts         # Plain-English end-of-call summary builder & carry-field helper
 tests/
-  app.test.ts              # 53 unit & graph-integrity tests
+  app.test.ts              # 64 unit & graph-integrity tests
 ```
 
 ## Deployment

@@ -18,6 +18,11 @@ import { co18B20DuplicateClaim } from './scenarios/co18B20DuplicateClaim';
 import { co96NonCoveredCharges } from './scenarios/co96NonCoveredCharges';
 import { co97BundledInclusive } from './scenarios/co97BundledInclusive';
 import { globalToSurgery } from './scenarios/globalToSurgery';
+import { pr1Deductible } from './scenarios/pr1Deductible';
+import { oa88Offset } from './scenarios/oa88Offset';
+import { co24Capitation } from './scenarios/co24Capitation';
+import { paidToPatient100 } from './scenarios/paidToPatient100';
+import { paidToProvider } from './scenarios/paidToProvider';
 
 export const SEED_SCENARIOS: Scenario[] = [
   claimNotOnFile,
@@ -39,4 +44,9 @@ export const SEED_SCENARIOS: Scenario[] = [
   co96NonCoveredCharges,
   co97BundledInclusive,
   globalToSurgery,
+  pr1Deductible,
+  oa88Offset,
+  co24Capitation,
+  paidToPatient100,
+  paidToProvider,
 ];
