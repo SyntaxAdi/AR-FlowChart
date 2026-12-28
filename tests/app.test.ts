@@ -4,6 +4,7 @@ import { fuzzySearchScenarios } from '../src/lib/fuzzySearch';
 import {
   checkAflStatus,
   checkBenefitMax,
+  checkDeadlineStatus,
   checkDosActive,
   checkEmergencyPos,
   checkPrimaryPaidVsAllowed,
@@ -18,10 +19,12 @@ import {
   matchMonthPrefixes,
   parseQuickDate,
 } from '../src/lib/quickDate';
-import { buildSummaryNote, EMPTY_CALL_CONTEXT } from '../src/lib/summaryNote';
+import { wrapNodeTitle } from '../src/components/FlowMap';
+import { buildSummaryNote, EMPTY_CALL_CONTEXT, pickCarryFields } from '../src/lib/summaryNote';
 
 describe('seed scenario graph integrity', () => {
-  it('validates all seed scenarios and reachable branches', () => {
+  it('validates all seed scenarios, reachable branches, and cross-scenario links', () => {
+    const scenarioIds = new Set(SEED_SCENARIOS.map((s) => s.id));
     for (const s of SEED_SCENARIOS) {
       const ids = new Set(s.nodes.map((n) => n.id));
       expect(ids.has(s.startNodeId)).toBe(true);
@@ -36,11 +39,24 @@ describe('seed scenario graph integrity', () => {
         const node = byId.get(id)!;
         for (const opt of node.options) {
           expect(ids.has(opt.nextId)).toBe(true);
+          if (opt.switchScenarioId) {
+            expect(scenarioIds.has(opt.switchScenarioId)).toBe(true);
+          }
           queue.push(opt.nextId);
         }
       }
       expect(visited.size).toBe(s.nodes.length);
     }
+  });
+
+  it('separates CO 96 (no patient bill) and PR 96 (secondary/patient) terminal outcomes', () => {
+    const co96 = SEED_SCENARIOS.find((s) => s.id === 'co-96-pr-96-non-covered')!;
+    const byId = new Map(co96.nodes.map((n) => [n.id, n]));
+    expect(byId.get('end_reprocess')?.actions?.join(' ')).toContain('DO NOT bill the patient');
+    expect(byId.get('end_appeal')?.actions?.join(' ')).toContain('DO NOT bill the patient');
+    expect(byId.get('end_patient_other')?.actions?.join(' ')).toContain('PR 96 (Patient Responsibility)');
+    expect(byId.get('end_dx_coding')?.actions?.join(' ')).toContain('PR 96 (Patient Responsibility)');
+    expect(co96.definitions?.some((d) => d.detail.includes('TrueCare'))).toBe(true);
   });
 });
 
@@ -188,6 +204,14 @@ describe('fuzzySearchScenarios', () => {
       expect(res[0].scenario.id).toBe('co-18-b20-duplicate-claim');
     }
   });
+
+  it('finds CO 96 / PR 96 non-covered charges scenario', () => {
+    for (const q of ['co 96', 'pr 96', 'co96', 'pr96', 'non covered charges', 'truecare', 'mississippi medicaid']) {
+      const res = fuzzySearchScenarios(SEED_SCENARIOS, q);
+      expect(res.length).toBeGreaterThan(0);
+      expect(res[0].scenario.id).toBe('co-96-pr-96-non-covered');
+    }
+  });
 });
 
 describe('quickDate', () => {
@@ -230,6 +254,9 @@ describe('buildSummaryNote', () => {
         dos: '07/15/2026',
         pos: '',
         totalCharge: '$1,250.50',
+        billingProviderName: 'Austin Spine Group',
+        billingProviderNpi: '1445566778',
+        renderingProviderName: 'Dr. Marcus Vance',
         renderingNpi: '1234567890',
         taxId: '12-3456789',
         billingAddress: '120 Main St, Austin, TX 78701',
@@ -239,7 +266,7 @@ describe('buildSummaryNote', () => {
     );
     expect(note).toContain('I called BCBS and spoke with Sarah regarding Claim Not On File.');
     expect(note).toContain(
-      'Patient: John Doe, DOB: 05/14/1988, Policy ID: XYZ123456789, DOS: 07/15/2026, Total Charge: $1,250.50, Rendering NPI: 1234567890, Tax ID: 12-3456789, Billing Address: 120 Main St, Austin, TX 78701.',
+      'Patient: John Doe, DOB: 05/14/1988, Policy ID: XYZ123456789, DOS: 07/15/2026, Total Charge: $1,250.50, Billing Provider: Austin Spine Group, Billing NPI: 1445566778, Rendering Provider: Dr. Marcus Vance, Rendering NPI: 1234567890, Tax ID: 12-3456789, Billing Address: 120 Main St, Austin, TX 78701.',
     );
     expect(note).toContain('Outcome path: Yes — Active on DOS -> Yes — Within TFL.');
     expect(note).toContain('Call Ref#: REF-44821.');
@@ -265,9 +292,27 @@ describe('buildSummaryNote', () => {
       SEED_SCENARIOS[3],
       EMPTY_CALL_CONTEXT,
       [],
-      { denialDate: '12/10/2026' },
+      { denialDate: '12/10/2026', remarkCode: 'N115' },
     );
     expect(note.match(/Denial Date: 12\/10\/2026/g)?.length).toBe(1);
+    expect(note).toContain('Remark Code (RARC): N115');
+  });
+
+  it('preserves shared fields across scenario switches via pickCarryFields', () => {
+    const carried = pickCarryFields({
+      denialDate: '12/10/2026',
+      remarkCode: 'N115',
+      claimNumber: 'CLM-100',
+      callRef: 'REF-200',
+      visitsMet: '12',
+      lcdNcdPolicy: 'L33950',
+    });
+    expect(carried).toEqual({
+      denialDate: '12/10/2026',
+      remarkCode: 'N115',
+      claimNumber: 'CLM-100',
+      callRef: 'REF-200',
+    });
   });
 });
 
@@ -354,6 +399,17 @@ describe('checkTflReceived and checkAflStatus', () => {
     expect(checkAflStatus('10/01/2026', '60 days', today)?.status).toBe('inactive');
     expect(checkAflStatus('', '60 days', today)).toBeNull();
   });
+
+  it('formats deadline checker with exact custom labels and boundaries', () => {
+    const exact = checkDeadlineStatus('09/27/2026', '90 days', 'CC TFL', today);
+    expect(exact?.status).toBe('active');
+    expect(exact?.message).toContain('WITHIN CC TFL: 90 of 90 calendar days');
+    const past = checkDeadlineStatus('09/26/2026', '90 days', 'CC TFL', today);
+    expect(past?.status).toBe('inactive');
+    expect(past?.message).toContain('CROSSED CC TFL: 91 of 90 calendar days');
+    const doc = checkDeadlineStatus('12/01/2026', '30 days', 'DOC LIMIT', today);
+    expect(doc?.message).toContain('WITHIN DOC LIMIT');
+  });
 });
 
 describe('checkPrimaryPaidVsAllowed', () => {
@@ -396,5 +452,26 @@ describe('POS code helpers', () => {
     expect(checkEmergencyPos('23')?.status).toBe('active');
     expect(checkEmergencyPos('11')?.status).toBe('inactive');
     expect(checkEmergencyPos('')).toBeNull();
+  });
+});
+
+describe('wrapNodeTitle', () => {
+  it('keeps short titles on one line and wraps CO 96 title without ellipsis', () => {
+    expect(wrapNodeTitle('Get Denial Date')).toEqual(['Get Denial Date']);
+    const lines = wrapNodeTitle('CO 96 Appeal / Write-Off — Claim# & Ref#');
+    expect(lines.length).toBe(2);
+    expect(lines.join(' ')).toBe('CO 96 Appeal / Write-Off — Claim# & Ref#');
+    expect(lines.join(' ')).not.toContain('…');
+  });
+
+  it('preserves every scenario node title with zero truncation in at most 2 lines', () => {
+    for (const s of SEED_SCENARIOS) {
+      for (const node of s.nodes) {
+        const lines = wrapNodeTitle(node.title);
+        expect(lines.length).toBeLessThanOrEqual(2);
+        expect(lines.join(' ').replace(/\s+/g, ' ')).toBe(node.title.trim().replace(/\s+/g, ' '));
+        expect(lines.join(' ')).not.toContain('…');
+      }
+    }
   });
 });

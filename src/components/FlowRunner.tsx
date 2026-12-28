@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import type { BranchOption, FlowNode, Scenario } from '../types/scenario';
 import {
-  checkAflStatus,
   checkBenefitMax,
+  checkDeadlineStatus,
   checkDosActive,
   checkEmergencyPos,
   checkPrimaryPaidVsAllowed,
@@ -22,6 +22,7 @@ import {
   matchMonthPrefixes,
   parseQuickDate,
 } from '../lib/quickDate';
+import { SEED_SCENARIOS } from '../data/seedScenarios';
 import { buildSummaryNote, type CallContext } from '../lib/summaryNote';
 
 interface FlowRunnerProps {
@@ -56,6 +57,15 @@ export function FlowRunner({
   const [manualSummary, setManualSummary] = useState<string | null>(null);
 
   const nodeMap = new Map(scenario.nodes.map((n) => [n.id, n]));
+  const effectiveOptions: BranchOption[] = useMemo(() => {
+    if (!currentNode.dynamicDenialPicker) return currentNode.options;
+    return SEED_SCENARIOS.filter((s) => s.category === 'Denial' && s.id !== scenario.id).map((s) => ({
+      label: s.title,
+      nextId: currentNode.id,
+      switchScenarioId: s.id,
+      tone: 'neutral' as const,
+    }));
+  }, [currentNode, scenario.id]);
   const isDosCheckNode =
     currentNode.id === 'check_dos_policy' ||
     currentNode.id === 'ask_other_policy_details' ||
@@ -68,15 +78,18 @@ export function FlowRunner({
       : currentNode.id === 'check_received_tfl'
         ? checkTflReceived(callContext.dos, fields.receivedDate ?? '', fields.tfl ?? '')
         : currentNode.id === 'ask_appeal_info' || currentNode.id === 'end_appeal'
-          ? checkAflStatus(denialDate, fields.afl ?? '')
+          ? checkDeadlineStatus(denialDate, fields.afl ?? '', 'AFL')
           : currentNode.id === 'ask_doc_limit' || currentNode.id === 'end_co16'
-            ? checkAflStatus(denialDate, fields.docLimit ?? '')
+            ? checkDeadlineStatus(denialDate, fields.docLimit ?? '', 'DOC LIMIT')
             : currentNode.id === 'end_no_response'
-              ? checkAflStatus(fields.letterSentDate ?? '', '30 days')
+              ? checkDeadlineStatus(fields.letterSentDate ?? '', '30 days', '30-DAY WAIT')
               : currentNode.id === 'compare_amounts'
                 ? checkPrimaryPaidVsAllowed(fields.primaryPaid ?? '', fields.secondaryAllowed ?? '')
-                : currentNode.id === 'ask_corrected_limit' || currentNode.id === 'b20_corrected_limit' || currentNode.id === 'collect_5_attributes'
-                  ? checkAflStatus(denialDate, fields.correctedLimit ?? '')
+                : currentNode.id === 'ask_corrected_limit' ||
+                    currentNode.id === 'b20_corrected_limit' ||
+                    currentNode.id === 'collect_5_attributes' ||
+                    currentNode.id === 'dx_corrected_limit'
+                  ? checkDeadlineStatus(denialDate, fields.correctedLimit ?? '', 'CC TFL')
                   : currentNode.id === 'check_dollar_met'
                     ? checkBenefitMax(fields.dollarAllowed ?? '', fields.dollarMet ?? '', 'dollar')
                     : currentNode.id === 'check_visit_met'
@@ -197,9 +210,9 @@ export function FlowRunner({
                       if (isDate && showPreview) {
                         e.preventDefault();
                         commitDate();
-                      } else if (currentNode.options.length === 1) {
+                      } else if (effectiveOptions.length === 1) {
                         e.preventDefault();
-                        onSelectOption(currentNode.options[0]);
+                        onSelectOption(effectiveOptions[0]);
                       }
                     } else if (e.key === 'Tab' && isDate && monthChips.length > 0 && !showPreview) {
                       e.preventDefault();
@@ -266,9 +279,9 @@ export function FlowRunner({
         </div>
       )}
 
-      {currentNode.options.length > 0 && (
+      {effectiveOptions.length > 0 && (
         <div className="options-row">
-          {currentNode.options.map((opt, idx) => {
+          {effectiveOptions.map((opt, idx) => {
             const isMatch =
               dosVerdict !== null &&
               ((dosVerdict.status === 'active' && opt.tone === 'yes') ||

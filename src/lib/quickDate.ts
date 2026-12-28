@@ -230,30 +230,39 @@ export function checkTflReceived(dosRaw: string, receivedRaw: string, tflRaw: st
   };
 }
 
-// Compare elapsed calendar days from denial date against Appeal Filing Limit (AFL)
-export function checkAflStatus(denialRaw: string, aflRaw: string, today = new Date()): DosCheckResult | null {
-  const denial = parseQuickDate(denialRaw, false);
-  const aflDays = parseLimitDays(aflRaw);
-  if (!denial || !aflDays) return null;
+// Compare elapsed calendar days from start date against a limit using the given label
+export function checkDeadlineStatus(
+  startRaw: string,
+  limitRaw: string,
+  label = 'AFL',
+  today = new Date(),
+): DosCheckResult | null {
+  const start = parseQuickDate(startRaw, false);
+  const limitDays = parseLimitDays(limitRaw);
+  if (!start || !limitDays) return null;
 
-  const denMs = toUtcMs(denial);
-  if (denMs === null) return null;
+  const startMs = toUtcMs(start);
+  if (startMs === null) return null;
 
   const todayMs = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  const elapsed = Math.floor((todayMs - denMs) / 86_400_000);
+  const elapsed = Math.floor((todayMs - startMs) / 86_400_000);
 
-  if (elapsed <= aflDays) {
-    const remaining = Math.max(0, aflDays - Math.max(0, elapsed));
+  if (elapsed <= limitDays) {
+    const remaining = Math.max(0, limitDays - Math.max(0, elapsed));
     return {
       status: 'active',
-      message: `WITHIN AFL: ${Math.max(0, elapsed)} of ${aflDays} calendar days since denial ${denial} (${remaining} days remaining).`,
+      message: `WITHIN ${label}: ${Math.max(0, elapsed)} of ${limitDays} calendar days since ${start} (${remaining} days remaining).`,
     };
   }
 
   return {
     status: 'inactive',
-    message: `CROSSED AFL: ${elapsed} of ${aflDays} calendar days since denial ${denial} (${elapsed - aflDays} days past AFL).`,
+    message: `CROSSED ${label}: ${elapsed} of ${limitDays} calendar days since ${start} (${elapsed - limitDays} days past ${label}).`,
   };
+}
+
+export function checkAflStatus(denialRaw: string, aflRaw: string, today = new Date()): DosCheckResult | null {
+  return checkDeadlineStatus(denialRaw, aflRaw, 'AFL', today);
 }
 
 // Compare primary paid amount against secondary allowed amount for CO 23

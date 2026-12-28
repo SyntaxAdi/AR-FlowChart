@@ -10,6 +10,9 @@ export interface CallContext {
   dos: string;
   pos: string;
   totalCharge: string;
+  billingProviderName: string;
+  billingProviderNpi: string;
+  renderingProviderName: string;
   renderingNpi: string;
   taxId: string;
   billingAddress: string;
@@ -25,13 +28,37 @@ export const EMPTY_CALL_CONTEXT: CallContext = {
   dos: '',
   pos: '',
   totalCharge: '',
+  billingProviderName: '',
+  billingProviderNpi: '',
+  renderingProviderName: '',
   renderingNpi: '',
   taxId: '',
   billingAddress: '',
 };
 
+const SWITCH_CARRY_KEYS = [
+  'denialDate',
+  'remarkCode',
+  'claimNumber',
+  'callRef',
+  'effectiveDate',
+  'termedDate',
+  'payerId',
+  'faxNumber',
+  'mailingAddress',
+] as const;
+
+export function pickCarryFields(fields: Record<string, string>): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const key of SWITCH_CARRY_KEYS) {
+    if (fields[key]?.trim()) next[key] = fields[key];
+  }
+  return next;
+}
+
 const FIELD_LABELS: [string, string][] = [
   ['denialDate', 'Denial Date'],
+  ['remarkCode', 'Remark Code (RARC)'],
   ['primaryPayer', 'Primary Payer'],
   ['policyId', 'Policy ID'],
   ['newPolicyId', 'New Policy ID'],
@@ -98,6 +125,9 @@ export function buildSummaryNote(
   if (ctx.dos.trim()) infoParts.push(`DOS: ${ctx.dos.trim()}`);
   if (ctx.pos.trim()) infoParts.push(`POS: ${ctx.pos.trim()}`);
   if (ctx.totalCharge.trim()) infoParts.push(`Total Charge: ${ctx.totalCharge.trim()}`);
+  if (ctx.billingProviderName.trim()) infoParts.push(`Billing Provider: ${ctx.billingProviderName.trim()}`);
+  if (ctx.billingProviderNpi.trim()) infoParts.push(`Billing NPI: ${ctx.billingProviderNpi.trim()}`);
+  if (ctx.renderingProviderName.trim()) infoParts.push(`Rendering Provider: ${ctx.renderingProviderName.trim()}`);
   if (ctx.renderingNpi.trim()) infoParts.push(`Rendering NPI: ${ctx.renderingNpi.trim()}`);
   if (ctx.taxId.trim()) infoParts.push(`Tax ID: ${ctx.taxId.trim()}`);
   if (ctx.billingAddress.trim()) infoParts.push(`Billing Address: ${ctx.billingAddress.trim()}`);

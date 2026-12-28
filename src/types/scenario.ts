@@ -24,6 +24,7 @@ export interface FlowNode {
   fields?: FieldInput[];
   options: BranchOption[];
   actions?: string[];
+  dynamicDenialPicker?: boolean;
   col: number;
   row: number;
 }

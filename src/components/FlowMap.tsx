@@ -7,11 +7,29 @@ interface FlowMapProps {
   onSelectNode: (nodeId: string) => void;
 }
 
-const NODE_W = 204;
-const NODE_H = 58;
+const NODE_W = 228;
+const NODE_H = 70;
 const COL_GAP = 48;
 const ROW_GAP = 38;
 const PAD = 24;
+
+export function wrapNodeTitle(title: string, maxChars = 26): string[] {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines: string[] = [];
+  let current = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i];
+    if (current.length + 1 + word.length <= maxChars) {
+      current = `${current} ${word}`;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  lines.push(current);
+  return lines;
+}
 
 export function FlowMap({ scenario, currentNodeId, visitedIds, onSelectNode }: FlowMapProps) {
   const maxCol = Math.max(...scenario.nodes.map((n) => n.col), 0);
@@ -108,6 +126,8 @@ export function FlowMap({ scenario, currentNodeId, visitedIds, onSelectNode }: F
             const isVisited = visitedIds.has(node.id);
             const fill = isCurrent ? 'var(--map-node-current)' : isVisited ? 'var(--map-node-visited)' : 'var(--map-node-fill)';
             const stroke = isCurrent ? 'var(--accent)' : node.kind === 'end' ? 'var(--yes-border)' : isVisited ? 'var(--border-strong)' : 'var(--border)';
+            const lines = wrapNodeTitle(node.title);
+            const titleY = lines.length === 1 ? 44 : 37;
 
             return (
               <g
@@ -116,6 +136,7 @@ export function FlowMap({ scenario, currentNodeId, visitedIds, onSelectNode }: F
                 style={{ cursor: 'pointer' }}
                 onClick={() => onSelectNode(node.id)}
               >
+                <title>{node.title}</title>
                 <rect
                   width={NODE_W}
                   height={NODE_H}
@@ -125,7 +146,7 @@ export function FlowMap({ scenario, currentNodeId, visitedIds, onSelectNode }: F
                 />
                 <text
                   x={13}
-                  y={21}
+                  y={20}
                   fontSize={9}
                   fontWeight={600}
                   letterSpacing="0.06em"
@@ -135,12 +156,16 @@ export function FlowMap({ scenario, currentNodeId, visitedIds, onSelectNode }: F
                 </text>
                 <text
                   x={13}
-                  y={41}
-                  fontSize={12.5}
+                  y={titleY}
+                  fontSize={12}
                   fontWeight={600}
                   style={{ fill: 'var(--text)', fontFamily: 'var(--font-sans)' }}
                 >
-                  {node.title.length > 24 ? `${node.title.slice(0, 23)}…` : node.title}
+                  {lines.map((line, i) => (
+                    <tspan key={i} x={13} dy={i === 0 ? 0 : 15}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
               </g>
             );

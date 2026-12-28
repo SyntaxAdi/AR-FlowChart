@@ -13,7 +13,7 @@ import {
   matchMonthPrefixes,
   parseQuickDate,
 } from './lib/quickDate';
-import { EMPTY_CALL_CONTEXT, type CallContext } from './lib/summaryNote';
+import { EMPTY_CALL_CONTEXT, pickCarryFields, type CallContext } from './lib/summaryNote';
 import { FlowRunner } from './components/FlowRunner';
 import { FlowMap } from './components/FlowMap';
 
@@ -61,6 +61,7 @@ export function App() {
   });
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const carrySwitchRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -81,8 +82,13 @@ export function App() {
   useEffect(() => {
     if (!activeScenario) return;
     setHistory([activeScenario.startNodeId]);
-    setPathLabels([]);
-    setFields({});
+    if (carrySwitchRef.current) {
+      carrySwitchRef.current = false;
+      setFields((prev) => pickCarryFields(prev));
+    } else {
+      setPathLabels([]);
+      setFields({});
+    }
   }, [activeScenario?.id]);
 
   const currentNodeId = history[history.length - 1] ?? activeScenario?.startNodeId ?? '';
@@ -108,12 +114,21 @@ export function App() {
         return;
       }
 
-      if (!isTyping && view === 'runner' && currentNode) {
+      if (!isTyping && view === 'runner' && currentNode && activeScenario) {
+        const opts: BranchOption[] = currentNode.dynamicDenialPicker
+          ? SEED_SCENARIOS.filter((s) => s.category === 'Denial' && s.id !== activeScenario.id).map((s) => ({
+              label: s.title,
+              nextId: currentNode.id,
+              switchScenarioId: s.id,
+            }))
+          : currentNode.options;
         const idx = Number(e.key) - 1;
-        if (Number.isInteger(idx) && idx >= 0 && idx < currentNode.options.length) {
+        if (Number.isInteger(idx) && idx >= 0 && idx < opts.length) {
           e.preventDefault();
-          const opt = currentNode.options[idx];
+          const opt = opts[idx];
           if (opt.switchScenarioId) {
+            carrySwitchRef.current = true;
+            setPathLabels((prev) => [...prev, `Switched to ${opt.label}`]);
             setSelectedId(opt.switchScenarioId);
           } else {
             setHistory((prev) => [...prev, opt.nextId]);
@@ -124,10 +139,12 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeScriptId, view, currentNode]);
+  }, [activeScriptId, view, currentNode, activeScenario]);
 
   const handleSelectOption = (opt: BranchOption) => {
     if (opt.switchScenarioId) {
+      carrySwitchRef.current = true;
+      setPathLabels((prev) => [...prev, `Switched to ${opt.label}`]);
       setSelectedId(opt.switchScenarioId);
       return;
     }
@@ -172,12 +189,13 @@ export function App() {
   const policySpoken = formatSpokenPolicyId(callContext.policyId);
   const chargeSpoken = formatSpokenAmount(callContext.totalCharge);
   const npiSpoken = formatSpokenNpi(callContext.renderingNpi);
+  const billingNpiSpoken = formatSpokenNpi(callContext.billingProviderNpi);
   const taxSpoken = formatSpokenTaxId(callContext.taxId);
   const isPr31 = activeScenario?.id === 'pr-31-patient-not-identified';
   const ssnDigits = callContext.ssnLast4.replace(/\D/g, '').slice(0, 4);
   const ssnSpoken = ssnDigits.length === 4 ? ssnDigits.split('').join(' - ') : null;
   const posHint = describePosCode(callContext.pos);
-  const ctxTotal = isPr31 ? 12 : 11;
+  const ctxTotal = isPr31 ? 15 : 14;
   const ctxSummaryCount = Object.entries(callContext).filter(([k, v]) => {
     if (k === 'ssnLast4' && !isPr31) return false;
     return v.trim().length > 0;
@@ -504,6 +522,34 @@ export function App() {
               onChange={(e) => updateCtx('totalCharge', e.target.value)}
             />
             {chargeSpoken && <div className="spoken-hint tabular">{chargeSpoken}</div>}
+          </div>
+          <div className="field">
+            <label htmlFor="ctx-billing-name">Billing Provider Name <span className="loc-tag">Box 33 · FL 1</span></label>
+            <input
+              id="ctx-billing-name"
+              placeholder="Group / clinic name"
+              value={callContext.billingProviderName}
+              onChange={(e) => updateCtx('billingProviderName', e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="ctx-billing-npi">Billing Provider NPI <span className="loc-tag">Box 33a · FL 56</span></label>
+            <input
+              id="ctx-billing-npi"
+              placeholder="10-digit NPI"
+              value={callContext.billingProviderNpi}
+              onChange={(e) => updateCtx('billingProviderNpi', e.target.value)}
+            />
+            {billingNpiSpoken && <div className="spoken-hint tabular">{billingNpiSpoken}</div>}
+          </div>
+          <div className="field">
+            <label htmlFor="ctx-rendering-name">Rendering Provider Name <span className="loc-tag">Box 31 · FL 76</span></label>
+            <input
+              id="ctx-rendering-name"
+              placeholder="Dr. full name"
+              value={callContext.renderingProviderName}
+              onChange={(e) => updateCtx('renderingProviderName', e.target.value)}
+            />
           </div>
           <div className="field">
             <label htmlFor="ctx-npi">Rendering NPI <span className="loc-tag">Box 24J · FL 76</span></label>

@@ -15,6 +15,7 @@ import { co119MaxBenefitExhausted } from './scenarios/co119MaxBenefitExhausted';
 import { co288MissingReferral } from './scenarios/co288MissingReferral';
 import { co197PriorAuth } from './scenarios/co197PriorAuth';
 import { co18B20DuplicateClaim } from './scenarios/co18B20DuplicateClaim';
+import { co96NonCoveredCharges } from './scenarios/co96NonCoveredCharges';
 
 export const SEED_SCENARIOS: Scenario[] = [
   claimNotOnFile,
@@ -33,4 +34,5 @@ export const SEED_SCENARIOS: Scenario[] = [
   co288MissingReferral,
   co197PriorAuth,
   co18B20DuplicateClaim,
+  co96NonCoveredCharges,
 ];

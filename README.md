@@ -10,23 +10,24 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 - **Quick-Script Pills:** one-click `Call Opening`, `Hold`, `Off Hold`, and `Thanks / Closing` phrases with copy button.
 - **Call Info Strip (in-memory only, no PHI stored in `localStorage`):**
   - Tagged with **CMS-1500 Box # / UB-04 FL** locators (`Box 2 · FL 8`, `Box 3 · FL 10`, `Box 1a · FL 60`, `Box 24A · FL 6`, `Box 24B · FL 4`, `Box 28 · FL 47`, `Box 24J · FL 76`, `Box 25 · FL 5`, `Box 33 · FL 1`).
+  - Includes Billing Provider Name, Billing Provider NPI, and Rendering Provider Name alongside Rendering NPI, Tax ID, and Billing Address.
   - **Live spoken-readout hints:** `12/10/2026` → `December 10, 2026`, NPI `3-3-4`, Tax ID `3-2-4`, Policy ID 3-char chunks, dollar readout, and conditional `SSN (Last 4)` on `PR 31`.
   - **Quick-date parser:** accepts `jul 15 26`, `05 15 1980`, `7/15/26`, `071526`, or `Active` with prefix month-jump chips (`Tab` completes month, `Enter` formats then advances).
 - **Live Auto-Calculators (banner + `Match` button highlight):**
   - **Policy Active Check:** `DOS` vs `Effective Date` / `Termed Date` (`Claim Not On File`, `PR 31`, `PR 26 / 27`, `CO 22`).
   - **TAT Calendar Days:** `Today - Received Date` vs normal TAT (`OA 133`).
   - **TFL Check:** `Received Date - DOS` vs Timely Filing Limit (`CO 29`).
-  - **AFL / Corrected Limit / 30-Day Letter Rule:** elapsed days from Denial Date or Letter Sent Date (`CO 29`, `CO 16 / 227`, `CO 50`, `CO 11`, `CO 197`, `CO 18 / B20`, Missing/Invalid Codes).
+  - **Deadline Checker (`AFL`, `CC TFL`, `DOC LIMIT`, `30-DAY WAIT`):** elapsed days from Denial Date or Letter Sent Date with scenario-specific terminology (`CO 29`, `CO 16 / 227`, `CO 50`, `CO 11`, `CO 197`, `CO 18 / B20`, `CO 96 / PR 96`, Missing/Invalid Codes).
   - **CO 23 Paid vs Allowed:** compares primary paid against secondary allowed and shows exact remaining dollar gap or write-off verdict.
   - **CO 119 / N587 Benefit Max:** compares met vs allowed dollar amount or visit count.
   - **POS Emergency Check:** flags `POS 23` (Emergency) vs `11`, `12`, `20`, `21`, `22`, `24`, `31`, `81`.
-- **Cross-Scenario Jumping:** `CO 18` original claim status buttons jump directly into `OA 133` or any denial scenario while preserving `Call Info`.
-- **Visual Map View:** clickable SVG flowchart showing current step and visited path.
+- **Cross-Scenario Jumping & Field Carry-Over:** `CO 18` and `CO 96 / PR 96` jump directly into `OA 133`, `242`, or any dynamically registered denial scenario while preserving `Call Info`, `Denial Date`, `Remark Code (RARC)`, `Claim#`, `Call Ref#`, dates, and payer contact details.
+- **Visual Map View:** clickable SVG flowchart with word-wrapped titles (no ellipsis truncation), native `<title>` tooltips, current step highlight, and visited path.
 - **Auto-Generated Call Summary:** appears at every `end` node with one-click copy and edit support.
 - **Keyboard-First Controls:** `/` search, `1`/`2`/`3`/`4` pick branch, `Tab` complete month, `Enter` commit date / advance step, `Esc` blur.
 - **Dual OKLCH Themes:** daylight stone-paper light mode and warm espresso-charcoal dim-shift mode.
 
-## Included Scenarios (16)
+## Included Scenarios (17)
 
 | Scenario | Codes / Keywords |
 | --- | --- |
@@ -46,6 +47,7 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 | Missing / Invalid Referral | `co 288`, `m737`, `co 183`, `co 187`, `pr 242`, `pcp`, `scp` |
 | Missing / Invalid Prior Auth | `co 15`, `co 62`, `co 197`, `co 198`, `retro auth`, `evicore` |
 | Duplicate Claim | `co 18`, `m20`, `n347`, `m86`, `b20`, `modifier 76`, `modifier 77` |
+| CO 96 / PR 96: Non-Covered Charges | `co 96`, `pr 96`, `rarc`, `non-covered`, `truecare`, `lcd`, `ncd` |
 
 ## Practice Data
 
@@ -56,7 +58,7 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # vitest (40 tests: graph integrity, fuzzy search, calculators, summaries)
+npm test         # vitest (46 tests: graph integrity, fuzzy search, calculators, summaries, FlowMap wrap)
 npm run build    # tsc -b && vite build
 ```
 
@@ -67,16 +69,16 @@ src/
   App.tsx                  # Shell, fuzzy search, Call Info strip, shortcuts, theme
   components/
     FlowRunner.tsx         # Live script runner, quick-date inputs, verdict banners, summary
-    FlowMap.tsx            # Theme-aware clickable SVG flowchart
+    FlowMap.tsx            # Theme-aware clickable SVG flowchart with wrapped titles
   data/
-    seedScenarios.ts       # Barrel exporting all 16 scenarios
+    seedScenarios.ts       # Barrel exporting all 17 scenarios
     scenarios/             # One module per scenario
   lib/
     fuzzySearch.ts         # Multi-token typo-tolerant search
-    quickDate.ts           # Date parser, spoken readouts, POS/TAT/TFL/AFL/CO 23/CO 119 checks
-    summaryNote.ts         # Plain-English end-of-call summary builder
+    quickDate.ts           # Date parser, spoken readouts, POS/TAT/TFL/deadline/CO 23/CO 119 checks
+    summaryNote.ts         # Plain-English end-of-call summary builder & carry-field helper
 tests/
-  app.test.ts              # 40 unit & graph-integrity tests
+  app.test.ts              # 46 unit & graph-integrity tests
 ```
 
 ## Deployment
