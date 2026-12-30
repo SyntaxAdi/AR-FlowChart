@@ -24,22 +24,22 @@ const CALL_SCRIPTS = [
   {
     id: 'opening',
     label: 'Call Opening',
-    text: 'Hello, my name is [Your Name], calling on behalf of [Provider Name] to check the status of a claim.',
+    text: "Hi, this is [Name] calling on behalf of the provider's office to check on the status of a claim. Please be informed that this call is being recorded and monitored for quality assurance and training purposes. How are you doing today?",
   },
   {
     id: 'hold',
     label: 'Hold',
-    text: 'May I place you on a brief hold for 1 to 2 minutes while I check this on my end?',
+    text: 'May I place you on a brief hold while I verify some information?',
   },
   {
     id: 'unhold',
     label: 'Off Hold',
-    text: 'Thank you for your patience and for holding. I am back on the line.',
+    text: 'Thank you for holding, I appreciate your patience.',
   },
   {
     id: 'thanks',
     label: 'Thanks / Closing',
-    text: 'Thank you so much for your assistance today. Have a great rest of your day.',
+    text: 'Thank you for your assistance and you have a great day.',
   },
 ];
 
@@ -618,7 +618,7 @@ export function App() {
               </div>
             )}
           </section>
-          {view === 'runner' && <NatoPanel />}
+          {view === 'runner' && <NatoPanel scenarioId={activeScenario.id} />}
         </main>
       )}
     </div>

@@ -25,7 +25,8 @@ import {
 } from '../src/lib/quickDate';
 import { wrapNodeTitle } from '../src/components/FlowMap';
 import { NATO_CODES, spellWithNato } from '../src/components/NatoPanel';
-import { buildSummaryNote, EMPTY_CALL_CONTEXT, pickCarryFields } from '../src/lib/summaryNote';
+import { getDoNotAsk } from '../src/data/doNotAsk';
+import { buildSummaryNote, EMPTY_CALL_CONTEXT, getMissingFields, pickCarryFields } from '../src/lib/summaryNote';
 
 describe('seed scenario graph integrity', () => {
   it('validates all seed scenarios, reachable branches, and cross-scenario links', () => {
@@ -520,6 +521,17 @@ describe('buildSummaryNote', () => {
       callRef: 'REF-200',
     });
   });
+
+  it('flags only unfilled non-optional fields on visited nodes', () => {
+    const co97 = SEED_SCENARIOS.find((s) => s.id === 'co-97-bundled-inclusive')!;
+    const missing = getMissingFields(
+      co97,
+      ['start', 'ask_cpts', 'end_reprocess'],
+      { denialDate: '12/10/2026', primaryCpt: '99214', claimNumber: 'CLM-1' },
+    );
+    expect(missing.map((m) => m.key)).toEqual(['deniedCpt', 'callRef']);
+    expect(missing.find((m) => m.key === 'remarkCode')).toBeUndefined();
+  });
 });
 
 describe('checkDosActive', () => {
@@ -735,5 +747,16 @@ describe('NatoPanel helpers', () => {
     expect(NATO_CODES[25]).toEqual(['Z', 'Zulu']);
     expect(spellWithNato('Ab1c')).toBe('Alpha · Bravo · 1 · Charlie');
     expect(spellWithNato('xyz')).toBe('X-ray · Yankee · Zulu');
+  });
+
+  it('provides Do Not Ask guardrails for every registered scenario', () => {
+    for (const s of SEED_SCENARIOS) {
+      const items = getDoNotAsk(s.id);
+      expect(items.length).toBeGreaterThanOrEqual(3);
+      for (const item of items) {
+        expect(item.trim().length).toBeGreaterThan(5);
+      }
+    }
+    expect(getDoNotAsk('unknown-id')).toEqual([]);
   });
 });

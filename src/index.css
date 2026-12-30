@@ -513,14 +513,86 @@ a:focus-visible {
   }
 }
 
-.nato-panel {
+.side-rail {
   position: sticky;
   top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nato-panel,
+.skip-panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 14px;
   box-shadow: var(--shadow-sm);
+}
+
+.skip-panel {
+  border-color: var(--no-border, var(--border));
+}
+
+.skip-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--no);
+  margin-bottom: 8px;
+}
+
+.skip-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  color: var(--text-muted);
+}
+
+.skip-list li::marker {
+  color: var(--no);
+}
+
+.missing-strip {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+}
+
+.missing-label {
+  font-weight: 700;
+  color: var(--no);
+}
+
+.missing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.missing-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--no-border, var(--border));
+  background: var(--no-soft, var(--surface-subtle));
+  color: var(--no);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.missing-chip:hover {
+  border-color: var(--no);
 }
 
 .nato-header {

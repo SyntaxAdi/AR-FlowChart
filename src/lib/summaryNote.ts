@@ -188,3 +188,34 @@ export function buildSummaryNote(
 
   return sentences.join(' ');
 }
+
+export interface MissingField {
+  nodeId: string;
+  key: string;
+  label: string;
+}
+
+const OPTIONAL_FIELD_RE = /\b(optional|if bulk|if refused|rarc)\b/i;
+
+export function getMissingFields(
+  scenario: Scenario,
+  visitedNodeIds: string[],
+  fields: Record<string, string>,
+): MissingField[] {
+  const byId = new Map(scenario.nodes.map((n) => [n.id, n]));
+  const seen = new Set<string>();
+  const missing: MissingField[] = [];
+  for (const id of visitedNodeIds) {
+    const node = byId.get(id);
+    if (!node?.fields) continue;
+    for (const f of node.fields) {
+      if (seen.has(f.key)) continue;
+      seen.add(f.key);
+      if (OPTIONAL_FIELD_RE.test(f.label)) continue;
+      if (!fields[f.key]?.trim()) {
+        missing.push({ nodeId: node.id, key: f.key, label: f.label });
+      }
+    }
+  }
+  return missing;
+}

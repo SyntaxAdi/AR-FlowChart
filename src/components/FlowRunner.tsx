@@ -27,7 +27,7 @@ import {
   parseQuickDate,
 } from '../lib/quickDate';
 import { SEED_SCENARIOS } from '../data/seedScenarios';
-import { buildSummaryNote, type CallContext } from '../lib/summaryNote';
+import { buildSummaryNote, getMissingFields, type CallContext } from '../lib/summaryNote';
 
 interface FlowRunnerProps {
   scenario: Scenario;
@@ -133,6 +133,13 @@ export function FlowRunner({
   const autoSummary = useMemo(
     () => buildSummaryNote(scenario, callContext, pathLabels, fields),
     [scenario, callContext, pathLabels, fields],
+  );
+  const missingFields = useMemo(
+    () =>
+      currentNode.kind === 'end'
+        ? getMissingFields(scenario, [...history, currentNode.id], fields)
+        : [],
+    [scenario, history, currentNode.id, currentNode.kind, fields],
   );
   const summaryText = manualSummary ?? autoSummary;
 
@@ -381,6 +388,23 @@ export function FlowRunner({
             value={summaryText}
             onChange={(e) => setManualSummary(e.target.value)}
           />
+          {missingFields.length > 0 && (
+            <div className="missing-strip" role="status" aria-live="polite">
+              <span className="missing-label">Skipped / missing:</span>
+              <div className="missing-chips">
+                {missingFields.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    className="missing-chip"
+                    onClick={() => onJumpTo(m.nodeId)}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
