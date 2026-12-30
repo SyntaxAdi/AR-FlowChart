@@ -5,7 +5,8 @@ Interactive flowchart runner and call-script desk for healthcare AR / medical bi
 ### Live Links
 
 - **Primary (Vercel):** [ar-flowchart.vercel.app](https://ar-flowchart.vercel.app)
-- **Backup / Mirror (Cloudflare Pages):** [ar-flowchart.pages.dev](https://ar-flowchart.pages.dev)
+- **Backup 1 (Cloudflare Pages):** [ar-flowchart.pages.dev](https://ar-flowchart.pages.dev)
+- **Backup 2 (Render):** [ar-flowchart.onrender.com](https://ar-flowchart.onrender.com)
 - **Source (GitHub):** [github.com/SyntaxAdi/AR-FlowChart](https://github.com/SyntaxAdi/AR-FlowChart)
 
 ---
@@ -125,4 +126,5 @@ tests/
 ## Deployment
 
 - **Primary (Vercel):** Connected to `syntaxadis-projects/ar-flowchart`. Every push to `main` deploys automatically to [ar-flowchart.vercel.app](https://ar-flowchart.vercel.app).
-- **Backup / Mirror (Cloudflare Pages):** Deployed to [ar-flowchart.pages.dev](https://ar-flowchart.pages.dev).
+- **Backup 1 (Cloudflare Pages):** Deployed to [ar-flowchart.pages.dev](https://ar-flowchart.pages.dev).
+- **Backup 2 (Render Static Site):** Connected to `SyntaxAdi/AR-FlowChart` (`main` auto-deploy) at [ar-flowchart.onrender.com](https://ar-flowchart.onrender.com).
