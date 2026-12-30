@@ -389,6 +389,7 @@ a:focus-visible {
 
 /* Call Info strip */
 .call-context {
+  scroll-margin-top: 12px;
   max-width: 900px;
   margin: 0 auto 16px;
   background: var(--surface);

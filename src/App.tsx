@@ -62,7 +62,18 @@ export function App() {
   });
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const callInfoRef = useRef<HTMLDetailsElement>(null);
   const carrySwitchRef = useRef(false);
+
+  const focusCallDesk = () => {
+    requestAnimationFrame(() => {
+      const el = callInfoRef.current;
+      if (!el) return;
+      el.open = true;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    });
+  };
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -234,6 +245,14 @@ export function App() {
             placeholder='Search scenario ("claim not on file", "cnof", "tfl")...'
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && results.length > 0) {
+                e.preventDefault();
+                setSelectedId(results[0].scenario.id);
+                searchRef.current?.blur();
+                focusCallDesk();
+              }
+            }}
           />
           <span className="kbd search-kbd">/</span>
         </div>
@@ -315,7 +334,10 @@ export function App() {
               key={scenario.id}
               type="button"
               className={`scenario-pill ${activeScenario?.id === scenario.id ? 'active' : ''}`}
-              onClick={() => setSelectedId(scenario.id)}
+              onClick={() => {
+                setSelectedId(scenario.id);
+                focusCallDesk();
+              }}
             >
               <span>{scenario.title}</span>
               <span className="scenario-pill-cat">{scenario.category}</span>
@@ -324,7 +346,7 @@ export function App() {
         </nav>
       )}
 
-      <details className="call-context" open>
+      <details ref={callInfoRef} className="call-context" open>
         <summary className="call-context-summary">
           <span className="call-context-title">
             <UserRound size={15} style={{ color: 'var(--accent)' }} />
