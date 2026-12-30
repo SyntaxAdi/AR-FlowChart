@@ -16,6 +16,7 @@ import {
 import { EMPTY_CALL_CONTEXT, pickCarryFields, type CallContext } from './lib/summaryNote';
 import { FlowRunner } from './components/FlowRunner';
 import { FlowMap } from './components/FlowMap';
+import { NatoPanel } from './components/NatoPanel';
 
 const THEME_KEY = 'ar_call_desk_theme_v1';
 
@@ -617,6 +618,7 @@ export function App() {
               </div>
             )}
           </section>
+          {view === 'runner' && <NatoPanel />}
         </main>
       )}
     </div>

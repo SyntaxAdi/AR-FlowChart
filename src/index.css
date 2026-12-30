@@ -494,12 +494,135 @@ a:focus-visible {
 
 /* Focused single-column workspace (full width in Map view) */
 .workspace {
-  max-width: 900px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: 18px;
+  align-items: start;
+  max-width: 1186px;
   margin: 0 auto;
 }
 
 .workspace-map {
+  grid-template-columns: 1fr;
   max-width: 100%;
+}
+
+@media (max-width: 1020px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+.nato-panel {
+  position: sticky;
+  top: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.nato-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.nato-spell-wrap {
+  margin-bottom: 10px;
+}
+
+.nato-input {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 0.8rem;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+}
+
+.nato-input::placeholder {
+  color: var(--text-muted);
+}
+
+.nato-input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.nato-readout {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.nato-copy {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  padding: 2px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.nato-copy:hover {
+  background: var(--surface);
+}
+
+.nato-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-template-rows: repeat(13, auto);
+  gap: 3px 8px;
+}
+
+.nato-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  transition: background 120ms var(--ease-out);
+}
+
+.nato-row-hit {
+  background: var(--accent-soft);
+}
+
+.nato-letter {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.74rem;
+  width: 14px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.nato-word {
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .panel {

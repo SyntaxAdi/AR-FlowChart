@@ -24,6 +24,7 @@ import {
   parseQuickDate,
 } from '../src/lib/quickDate';
 import { wrapNodeTitle } from '../src/components/FlowMap';
+import { NATO_CODES, spellWithNato } from '../src/components/NatoPanel';
 import { buildSummaryNote, EMPTY_CALL_CONTEXT, pickCarryFields } from '../src/lib/summaryNote';
 
 describe('seed scenario graph integrity', () => {
@@ -723,5 +724,16 @@ describe('wrapNodeTitle', () => {
         expect(lines.join(' ')).not.toContain('…');
       }
     }
+  });
+});
+
+describe('NatoPanel helpers', () => {
+  it('contains all 26 official NATO letters A-Z and spells names/IDs cleanly', () => {
+    expect(NATO_CODES.length).toBe(26);
+    expect(NATO_CODES[0]).toEqual(['A', 'Alpha']);
+    expect(NATO_CODES[1]).toEqual(['B', 'Bravo']);
+    expect(NATO_CODES[25]).toEqual(['Z', 'Zulu']);
+    expect(spellWithNato('Ab1c')).toBe('Alpha · Bravo · 1 · Charlie');
+    expect(spellWithNato('xyz')).toBe('X-ray · Yankee · Zulu');
   });
 });
