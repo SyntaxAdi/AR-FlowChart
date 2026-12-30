@@ -27,7 +27,8 @@ import {
   parseQuickDate,
 } from '../lib/quickDate';
 import { SEED_SCENARIOS } from '../data/seedScenarios';
-import { buildSummaryNote, getMissingFields, type CallContext } from '../lib/summaryNote';
+import { getJrArGuide } from '../data/jrArGuide';
+import { buildEndAction, buildSummaryNote, getMissingFields, type CallContext } from '../lib/summaryNote';
 
 interface FlowRunnerProps {
   scenario: Scenario;
@@ -59,6 +60,9 @@ export function FlowRunner({
   const [copied, setCopied] = useState(false);
   const [summaryCopied, setSummaryCopied] = useState(false);
   const [manualSummary, setManualSummary] = useState<string | null>(null);
+  const [completedKey, setCompletedKey] = useState<string | null>(null);
+  const nodeKey = `${scenario.id}:${currentNode.id}`;
+  const showSummary = currentNode.kind === 'end' && completedKey === nodeKey;
 
   const nodeMap = new Map(scenario.nodes.map((n) => [n.id, n]));
   const effectiveOptions: BranchOption[] = useMemo(() => {
@@ -130,16 +134,25 @@ export function FlowRunner({
                                   : currentNode.id === 'eft_7'
                                     ? checkDeadlineStatus(fields.paidDate ?? '', '7 days', '7-DAY EFT')
                                     : null;
-  const autoSummary = useMemo(
-    () => buildSummaryNote(scenario, callContext, pathLabels, fields),
-    [scenario, callContext, pathLabels, fields],
-  );
+  const jrGuide = useMemo(() => getJrArGuide(scenario.id), [scenario.id]);
+  const checks = jrGuide?.checks ?? scenario.preCallChecks;
+  const rules = jrGuide?.rules ?? scenario.definitions ?? [];
+  const watchOut = jrGuide?.watchOut;
+
   const missingFields = useMemo(
     () =>
       currentNode.kind === 'end'
         ? getMissingFields(scenario, [...history, currentNode.id], fields)
         : [],
     [scenario, history, currentNode.id, currentNode.kind, fields],
+  );
+  const endAction = useMemo(
+    () => buildEndAction(scenario, fields, missingFields, currentNode.actions),
+    [scenario, fields, missingFields, currentNode.actions],
+  );
+  const autoSummary = useMemo(
+    () => buildSummaryNote(scenario, callContext, pathLabels, fields, currentNode.actions, missingFields),
+    [scenario, callContext, pathLabels, fields, currentNode.actions, missingFields],
   );
   const summaryText = manualSummary ?? autoSummary;
 
@@ -201,7 +214,7 @@ export function FlowRunner({
         })}
       </div>
 
-      {currentNode.script && (
+      {!showSummary && currentNode.script && (
         <div className="script-box">
           <div className="script-label">
             <span>Ask the rep</span>
@@ -214,14 +227,14 @@ export function FlowRunner({
         </div>
       )}
 
-      {currentNode.hint && (
+      {!showSummary && currentNode.hint && (
         <div className="hint-box">
           <Lightbulb size={16} style={{ flexShrink: 0, marginTop: 2 }} />
           <span>{currentNode.hint}</span>
         </div>
       )}
 
-      {currentNode.fields && currentNode.fields.length > 0 && (
+      {!showSummary && currentNode.fields && currentNode.fields.length > 0 && (
         <div className="fields-grid">
           {currentNode.fields.map((f) => {
             const val = fields[f.key] ?? '';
@@ -308,7 +321,7 @@ export function FlowRunner({
         </div>
       )}
 
-      {dosVerdict && (
+      {!showSummary && dosVerdict && (
         <div
           className={`dos-verdict ${dosVerdict.status}`}
           role="status"
@@ -319,7 +332,7 @@ export function FlowRunner({
         </div>
       )}
 
-      {effectiveOptions.length > 0 && (
+      {!showSummary && effectiveOptions.length > 0 && (
         <div className="options-row">
           {effectiveOptions.map((opt, idx) => {
             const isMatch =
@@ -346,7 +359,7 @@ export function FlowRunner({
         </div>
       )}
 
-      {currentNode.actions && currentNode.actions.length > 0 && (
+      {!showSummary && currentNode.actions && currentNode.actions.length > 0 && (
         <div className="actions-block">
           <div className="actions-heading">
             <CheckCircle2 size={17} />
@@ -363,14 +376,30 @@ export function FlowRunner({
         </div>
       )}
 
-      {currentNode.kind === 'end' && (
+      {currentNode.kind === 'end' && !showSummary && (
+        <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            className="btn btn-primary"
+            type="button"
+            onClick={() => setCompletedKey(nodeKey)}
+          >
+            <CheckCircle2 size={15} />
+            Complete &amp; Generate Summary
+          </button>
+        </div>
+      )}
+
+      {showSummary && (
         <div className="summary-block">
           <div className="panel-header" style={{ marginBottom: 8 }}>
             <div className="summary-heading">
               <FileText size={16} />
-              <span>Auto-Generated Call Summary</span>
+              <span>Call Summary Note</span>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button className="btn" type="button" onClick={() => setCompletedKey(null)}>
+                <ArrowLeft size={14} /> Edit Step
+              </button>
               {manualSummary !== null && (
                 <button className="btn" type="button" onClick={() => setManualSummary(null)}>
                   Reset to auto
@@ -388,6 +417,9 @@ export function FlowRunner({
             value={summaryText}
             onChange={(e) => setManualSummary(e.target.value)}
           />
+          <div className={`end-action-banner ${missingFields.length > 0 ? 'incomplete' : 'ready'}`}>
+            <strong>End Action:</strong> {endAction}
+          </div>
           {missingFields.length > 0 && (
             <div className="missing-strip" role="status" aria-live="polite">
               <span className="missing-label">Skipped / missing:</span>
@@ -397,7 +429,10 @@ export function FlowRunner({
                     key={m.key}
                     type="button"
                     className="missing-chip"
-                    onClick={() => onJumpTo(m.nodeId)}
+                    onClick={() => {
+                      setCompletedKey(null);
+                      onJumpTo(m.nodeId);
+                    }}
                   >
                     {m.label}
                   </button>
@@ -419,21 +454,26 @@ export function FlowRunner({
             </a>
           )}
         </div>
-        {scenario.preCallChecks.length > 0 && (
+        {checks.length > 0 && (
           <ul className="precall-list">
-            {scenario.preCallChecks.map((item, i) => (
+            {checks.map((item, i) => (
               <li key={i}>{item}</li>
             ))}
           </ul>
         )}
-        {scenario.definitions && scenario.definitions.length > 0 && (
+        {rules.length > 0 && (
           <div className="def-grid">
-            {scenario.definitions.map((d) => (
+            {rules.map((d) => (
               <div className="def-item" key={d.term}>
                 <strong>{d.term}</strong>
                 <span>{d.detail}</span>
               </div>
             ))}
+          </div>
+        )}
+        {watchOut && (
+          <div className="watchout-banner">
+            <strong>Watch out:</strong> {watchOut}
           </div>
         )}
       </div>

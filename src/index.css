@@ -595,6 +595,50 @@ a:focus-visible {
   border-color: var(--no);
 }
 
+.watchout-banner {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--no-border, var(--border));
+  background: var(--no-soft, var(--surface-subtle));
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.watchout-banner strong {
+  color: var(--no);
+}
+
+.end-action-banner {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.end-action-banner.ready {
+  border-color: var(--yes-border, var(--border));
+  background: var(--yes-soft, var(--surface-subtle));
+}
+
+.end-action-banner.ready strong {
+  color: var(--yes);
+}
+
+.end-action-banner.incomplete {
+  border-color: var(--no-border, var(--border));
+  background: var(--no-soft, var(--surface-subtle));
+}
+
+.end-action-banner.incomplete strong {
+  color: var(--no);
+}
+
 .nato-header {
   display: flex;
   align-items: center;

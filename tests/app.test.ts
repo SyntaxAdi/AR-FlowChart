@@ -26,7 +26,8 @@ import {
 import { wrapNodeTitle } from '../src/components/FlowMap';
 import { NATO_CODES, spellWithNato } from '../src/components/NatoPanel';
 import { getDoNotAsk } from '../src/data/doNotAsk';
-import { buildSummaryNote, EMPTY_CALL_CONTEXT, getMissingFields, pickCarryFields } from '../src/lib/summaryNote';
+import { getJrArGuide } from '../src/data/jrArGuide';
+import { buildEndAction, buildSummaryNote, EMPTY_CALL_CONTEXT, getMissingFields, pickCarryFields } from '../src/lib/summaryNote';
 
 describe('seed scenario graph integrity', () => {
   it('validates all seed scenarios, reachable branches, and cross-scenario links', () => {
@@ -308,7 +309,7 @@ describe('quickDate', () => {
 });
 
 describe('buildSummaryNote', () => {
-  it('generates natural plain-English summary with patient/provider context', () => {
+  it('generates natural AR summary note in notebook format without outcome path arrows', () => {
     const note = buildSummaryNote(
       SEED_SCENARIOS[0],
       {
@@ -329,19 +330,24 @@ describe('buildSummaryNote', () => {
         billingAddress: '120 Main St, Austin, TX 78701',
       },
       ['Yes — Active on DOS', 'Yes — Within TFL'],
-      { effectiveDate: '01/01/2026', termedDate: 'Active', tfl: '90 days', payerId: '00001', callRef: 'REF-44821' },
+      { effectiveDate: '01/01/2026', termedDate: 'Active', tfl: '90 days', payerId: '00001', claimNumber: '83142', tat: '30 days', callRef: 'REF-44821' },
+      ['Need to allow time.'],
     );
-    expect(note).toContain('I called BCBS and spoke with Sarah regarding Claim Not On File.');
-    expect(note).toContain(
-      'Patient: John Doe, DOB: 05/14/1988, Policy ID: XYZ123456789, DOS: 07/15/2026, Total Charge: $1,250.50, Billing Provider: Austin Spine Group, Billing NPI: 1445566778, Rendering Provider: Dr. Marcus Vance, Rendering NPI: 1234567890, Tax ID: 12-3456789, Billing Address: 120 Main St, Austin, TX 78701.',
-    );
-    expect(note).toContain('Outcome path: Yes — Active on DOS -> Yes — Within TFL.');
-    expect(note).toContain('Call Ref#: REF-44821.');
+    expect(note).toContain('As per review, claim billed to BCBS for DOS 07/15/2026.');
+    expect(note).toContain('Called BCBS, spoke with Sarah, said Claim Not On File.');
+    expect(note).toContain('Rep stated that the policy is active from 01/01/2026 - Active.');
+    expect(note).toContain('TAT is 30 days.');
+    expect(note).toContain('Claim# 83142.');
+    expect(note).toContain('Call ref# REF-44821.');
+    expect(note).toContain('Hence allow time (30 days) and follow up on Claim# 83142.');
+    expect(note).not.toContain('Outcome path:');
   });
 
   it('omits blank fields cleanly without undefined or stray punctuation', () => {
     const note = buildSummaryNote(SEED_SCENARIOS[0], EMPTY_CALL_CONTEXT, [], {});
-    expect(note).toBe('Call scenario: Claim Not On File.');
+    expect(note).toBe(
+      'As per review. Claim scenario: Claim Not On File. Hence document account and complete follow-up per Claim Not On File SOP.',
+    );
   });
 
   it('includes SSN last 4 in summary when populated', () => {
@@ -361,7 +367,7 @@ describe('buildSummaryNote', () => {
       [],
       { denialDate: '12/10/2026', remarkCode: 'N115' },
     );
-    expect(note.match(/Denial Date: 12\/10\/2026/g)?.length).toBe(1);
+    expect(note.match(/12\/10\/2026/g)?.length).toBe(1);
     expect(note).toContain('Remark Code (RARC): N115');
   });
 
@@ -531,6 +537,24 @@ describe('buildSummaryNote', () => {
     );
     expect(missing.map((m) => m.key)).toEqual(['deniedCpt', 'callRef']);
     expect(missing.find((m) => m.key === 'remarkCode')).toBeUndefined();
+  });
+
+  it('adapts end action based on missing fields and captured info', () => {
+    const co97 = SEED_SCENARIOS.find((s) => s.id === 'co-97-bundled-inclusive')!;
+    const incomplete = buildEndAction(
+      co97,
+      { claimNumber: 'CLM-1' },
+      [{ nodeId: 'ask_cpts', key: 'deniedCpt', label: 'Denied Procedure Code (CPT)' }],
+    );
+    expect(incomplete).toContain('Incomplete call info');
+    expect(incomplete).toContain('Denied Procedure Code (CPT)');
+
+    const complete = buildEndAction(co97, { claimNumber: 'CLM-1', tat: '30 days' }, []);
+    expect(complete).toContain('Allow time (30 days)');
+    expect(complete).toContain('Claim# CLM-1');
+
+    const ptp = SEED_SCENARIOS.find((s) => s.id === 'paid-to-patient-100')!;
+    expect(buildEndAction(ptp, {}, [])).toContain('do NOT bill secondary');
   });
 });
 
@@ -758,5 +782,16 @@ describe('NatoPanel helpers', () => {
       }
     }
     expect(getDoNotAsk('unknown-id')).toEqual([]);
+  });
+
+  it('provides detailed Jr. AR pre-call checks, rules, and watch-out tip for every scenario', () => {
+    for (const s of SEED_SCENARIOS) {
+      const guide = getJrArGuide(s.id);
+      expect(guide).not.toBeNull();
+      expect(guide!.checks.length).toBeGreaterThanOrEqual(3);
+      expect(guide!.rules.length).toBeGreaterThanOrEqual(2);
+      expect(guide!.watchOut.trim().length).toBeGreaterThan(20);
+    }
+    expect(getJrArGuide('unknown-id')).toBeNull();
   });
 });

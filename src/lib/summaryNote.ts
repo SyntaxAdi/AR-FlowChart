@@ -135,24 +135,91 @@ const FIELD_LABELS: [string, string][] = [
   ['claimNumber', 'Claim#'],
 ];
 
+const SKIP_INLINE_KEYS = new Set([
+  'denialDate',
+  'effectiveDate',
+  'termedDate',
+  'tat',
+  'claimNumber',
+  'callRef',
+]);
+
+export function buildEndAction(
+  scenario: Scenario,
+  fields: Record<string, string>,
+  missingFields: MissingField[],
+  endActions?: string[],
+): string {
+  const missingLabels = missingFields.map((m) => m.label);
+  if (missingLabels.length > 0) {
+    return `Incomplete call info — obtain missing ${missingLabels.join(', ')} before finalizing ${scenario.title} (call back rep if disconnected).`;
+  }
+
+  const followUp = fields.followUpDate?.trim();
+  const tat = fields.tat?.trim();
+  const claimNo = fields.claimNumber?.trim();
+  const overpaidNo = fields.overpaidClaimNumber?.trim();
+
+  if (scenario.id === 'paid-to-patient-100') {
+    return 'Bill the patient directly for the released payment — do NOT bill secondary insurance.';
+  }
+  if (scenario.id === 'oa-88-offset') {
+    const target = overpaidNo ? ` overpaid Claim# ${overpaidNo}` : ' the overpaid claim';
+    return `Send EOB to payment posting and reconcile the offset against${target}.`;
+  }
+  if (scenario.id === 'pr-1-deductible') {
+    return 'Send EOB for posting; once posted, verify eligibility and bill secondary (or patient if none).';
+  }
+  if (followUp) {
+    return `Allow time and follow up on ${followUp}${claimNo ? ` for Claim# ${claimNo}` : ''}.`;
+  }
+  if (tat) {
+    return `Allow time (${tat}) and follow up${claimNo ? ` on Claim# ${claimNo}` : ''}.`;
+  }
+
+  const base = endActions?.[0]?.trim().replace(/\.$/, '');
+  if (base) return `${base}.`;
+  return `Document account and complete follow-up per ${scenario.title} SOP.`;
+}
+
 export function buildSummaryNote(
   scenario: Scenario,
   ctx: CallContext,
-  pathLabels: string[],
+  _pathLabels: string[],
   fields: Record<string, string>,
+  endActions?: string[],
+  missingFields: MissingField[] = [],
 ): string {
   const sentences: string[] = [];
 
   const payer = ctx.payer.trim();
   const rep = ctx.repName.trim();
-  if (payer && rep) {
-    sentences.push(`I called ${payer} and spoke with ${rep} regarding ${scenario.title}.`);
+  const denialDate = fields.denialDate?.trim();
+  const eff = fields.effectiveDate?.trim();
+  const term = fields.termedDate?.trim();
+  const tat = fields.tat?.trim();
+  const claimNo = fields.claimNumber?.trim();
+  const callRef = fields.callRef?.trim();
+
+  if (payer && ctx.dos.trim()) {
+    sentences.push(`As per review, claim billed to ${payer} for DOS ${ctx.dos.trim()}.`);
   } else if (payer) {
-    sentences.push(`I called ${payer} regarding ${scenario.title}.`);
-  } else if (rep) {
-    sentences.push(`I spoke with ${rep} regarding ${scenario.title}.`);
+    sentences.push(`As per review, claim billed to ${payer}.`);
+  } else if (ctx.dos.trim()) {
+    sentences.push(`As per review, claim for DOS ${ctx.dos.trim()}.`);
   } else {
-    sentences.push(`Call scenario: ${scenario.title}.`);
+    sentences.push('As per review.');
+  }
+
+  const deniedSuffix = denialDate ? ` and the claim got denied on ${denialDate}` : '';
+  if (payer && rep) {
+    sentences.push(`Called ${payer}, spoke with ${rep}, said ${scenario.title}${deniedSuffix}.`);
+  } else if (payer) {
+    sentences.push(`Called ${payer}, regarding ${scenario.title}${deniedSuffix}.`);
+  } else if (rep) {
+    sentences.push(`Spoke with ${rep}, said ${scenario.title}${deniedSuffix}.`);
+  } else {
+    sentences.push(`Claim scenario: ${scenario.title}${deniedSuffix}.`);
   }
 
   const infoParts: string[] = [];
@@ -160,7 +227,6 @@ export function buildSummaryNote(
   if (ctx.dob.trim()) infoParts.push(`DOB: ${ctx.dob.trim()}`);
   if (ctx.ssnLast4.trim()) infoParts.push(`SSN (Last 4): ${ctx.ssnLast4.trim()}`);
   if (ctx.policyId.trim()) infoParts.push(`Policy ID: ${ctx.policyId.trim()}`);
-  if (ctx.dos.trim()) infoParts.push(`DOS: ${ctx.dos.trim()}`);
   if (ctx.pos.trim()) infoParts.push(`POS: ${ctx.pos.trim()}`);
   if (ctx.totalCharge.trim()) infoParts.push(`Total Charge: ${ctx.totalCharge.trim()}`);
   if (ctx.billingProviderName.trim()) infoParts.push(`Billing Provider: ${ctx.billingProviderName.trim()}`);
@@ -171,19 +237,30 @@ export function buildSummaryNote(
   if (ctx.billingAddress.trim()) infoParts.push(`Billing Address: ${ctx.billingAddress.trim()}`);
   if (infoParts.length > 0) sentences.push(`${infoParts.join(', ')}.`);
 
-  if (pathLabels.length > 0) {
-    sentences.push(`Outcome path: ${pathLabels.join(' -> ')}.`);
+  if (eff && term) {
+    sentences.push(`Rep stated that the policy is active from ${eff} - ${term}.`);
+  } else if (eff) {
+    sentences.push(`Rep stated that the policy effective date is ${eff}.`);
+  } else if (term) {
+    sentences.push(`Rep stated that the policy termed date is ${term}.`);
   }
 
   const detailParts: string[] = [];
   for (const [key, label] of FIELD_LABELS) {
+    if (SKIP_INLINE_KEYS.has(key)) continue;
     const val = fields[key]?.trim();
     if (val) detailParts.push(`${label}: ${val}`);
   }
   if (detailParts.length > 0) sentences.push(`${detailParts.join(', ')}.`);
 
-  if (fields.callRef?.trim()) {
-    sentences.push(`Call Ref#: ${fields.callRef.trim()}.`);
+  if (tat) sentences.push(`TAT is ${tat}.`);
+  if (claimNo) sentences.push(`Claim# ${claimNo}.`);
+  if (callRef) sentences.push(`Call ref# ${callRef}.`);
+
+  const endAction = buildEndAction(scenario, fields, missingFields, endActions);
+  if (endAction) {
+    const clean = endAction.replace(/\.$/, '');
+    sentences.push(`Hence ${clean.charAt(0).toLowerCase()}${clean.slice(1)}.`);
   }
 
   return sentences.join(' ');
